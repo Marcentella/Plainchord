@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowCounterClockwiseIcon, CameraIcon, CameraSlashIcon, CheckIcon, CircleNotchIcon, CrosshairIcon, HandIcon, LaptopIcon, LockIcon, MicrophoneIcon, MicrophoneSlashIcon, RulerIcon, SlidersHorizontalIcon, WaveformIcon, XIcon } from "@phosphor-icons/react";
 import ChordDiagram, { type FingerMark } from "@/components/ChordDiagram";
 import CalibrationGuide from "@/components/CalibrationGuide";
-import { CalibrationLoupe, LOUPE_ZOOMS, useLoupeZoom } from "@/components/CalibrationLoupe";
+import { CalibrationLoupe, LOUPE_OFF, LOUPE_ZOOMS, useLoupeZoom } from "@/components/CalibrationLoupe";
 import ChordProgressionInput from "@/components/ChordProgressionInput";
 import { useT } from "@/i18n/LocaleProvider";
 import type { TKey } from "@/i18n/t";
@@ -396,6 +396,7 @@ export default function CameraCheckModal({
                         {z}×
                       </option>
                     ))}
+                    <option value={LOUPE_OFF}>{t("camera.loupeOff")}</option>
                   </select>
                 </label>
                 <label className="flex items-center gap-2">

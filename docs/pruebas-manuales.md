@@ -219,8 +219,8 @@ poca luz y una lámpara blanca.
 - **Probado:** calibrar con la lupa (círculo a 3× junto al cursor, video en vivo, con espejo y sin
   espejo) en la revisión con cámara y en `/dev/camera`.
 - **Observado:** funciona bien; la cruz cae donde cae el clic. La cámara es gran angular y hace ver
-  el mástil más lejos, así que el aumento pasó a ser un ajuste ("Lupa al calibrar", 2× a 6×, 3× por
-  defecto, guardado en el navegador).
+  el mástil más lejos, así que el aumento pasó a ser un ajuste ("Lupa": 2× a 6×, 3× por defecto, o
+  "Desactivada"; guardado en el navegador).
 - **También:** el aviso de poca luz pasó de rojo a un rojo mezclado con gris, para que no alarme.
 
 ---

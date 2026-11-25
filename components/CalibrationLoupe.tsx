@@ -16,6 +16,8 @@ import { GRID_COLOR, haloLine } from "@/lib/fingerCameraDraw";
 
 const SIZE = 160; // CSS px
 export const LOUPE_ZOOMS = [2, 3, 4, 5, 6] as const;
+/** The setting's "off": no loupe at all. */
+export const LOUPE_OFF = 0;
 const DEFAULT_ZOOM = 3;
 const ZOOM_KEY = "loupeZoom";
 const GAP = 14; // CSS px between the cursor and the loupe
@@ -29,8 +31,9 @@ const GAP = 14; // CSS px between the cursor and the loupe
 export function useLoupeZoom(): [number, (zoom: number) => void] {
   const [zoom, setZoom] = useState(() => {
     try {
-      const stored = Number(localStorage.getItem(ZOOM_KEY));
-      return (LOUPE_ZOOMS as readonly number[]).includes(stored) ? stored : DEFAULT_ZOOM;
+      const stored = localStorage.getItem(ZOOM_KEY);
+      const n = Number(stored);
+      return stored !== null && (n === LOUPE_OFF || (LOUPE_ZOOMS as readonly number[]).includes(n)) ? n : DEFAULT_ZOOM;
     } catch {
       return DEFAULT_ZOOM;
     }
@@ -64,7 +67,7 @@ export function CalibrationLoupe({
 
   useEffect(() => {
     const wrapper = hostRef.current?.parentElement;
-    if (!active || !wrapper) return;
+    if (!active || zoom === LOUPE_OFF || !wrapper) return;
     const move = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
       const r = wrapper.getBoundingClientRect();
@@ -78,7 +81,7 @@ export function CalibrationLoupe({
       wrapper.removeEventListener("pointerleave", leave);
       setAt(null);
     };
-  }, [active]);
+  }, [active, zoom]);
 
   // Redrawn every frame while shown: the video under it is live.
   useEffect(() => {
