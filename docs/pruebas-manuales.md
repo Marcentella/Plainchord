@@ -215,6 +215,14 @@ poca luz y una lámpara blanca.
   limpia a veces decía "borrosa" sin estarlo: el umbral cerca de la mano o el mástil bajó de 0,3 a
   0,2, y "borrosa" y "lavada" pasan a ser una nota gris discreta; "poca luz" sigue en rojo.
 
+### 2026-11-24 — Lupa al calibrar (localhost, cámara web)
+- **Probado:** calibrar con la lupa (círculo a 3× junto al cursor, video en vivo, con espejo y sin
+  espejo) en la revisión con cámara y en `/dev/camera`.
+- **Observado:** funciona bien; la cruz cae donde cae el clic. La cámara es gran angular y hace ver
+  el mástil más lejos, así que el aumento pasó a ser un ajuste ("Lupa al calibrar", 2× a 6×, 3× por
+  defecto, guardado en el navegador).
+- **También:** el aviso de poca luz pasó de rojo a un rojo mezclado con gris, para que no alarme.
+
 ---
 
 ## Revisión combinada cámara + micrófono

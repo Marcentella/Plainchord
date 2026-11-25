@@ -111,6 +111,7 @@
   "camera.precisionLoading": "Descargando el modelo de alta precisión… mientras tanto se usa la normal.",
   "camera.precisionFailed": "No se pudo cargar la alta precisión; se sigue con la normal.",
   "camera.mirror": "Espejo",
+  "camera.loupeZoom": "Lupa al calibrar",
   "camera.calibrate": "Calibrar mástil",
   "camera.recalibrate": "Recalibrar",
   "camera.calibrationFret": "Traste de calibración",

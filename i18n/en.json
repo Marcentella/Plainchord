@@ -111,6 +111,7 @@
   "camera.precisionLoading": "Downloading the high-precision model… using normal in the meantime.",
   "camera.precisionFailed": "High precision couldn't load; staying on normal.",
   "camera.mirror": "Mirror",
+  "camera.loupeZoom": "Calibration magnifier",
   "camera.calibrate": "Calibrate neck",
   "camera.recalibrate": "Recalibrate",
   "camera.calibrationFret": "Calibration fret",

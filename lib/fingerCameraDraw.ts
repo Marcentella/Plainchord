@@ -20,7 +20,7 @@ export function cssColor(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-function haloLine(ctx: CanvasRenderingContext2D, path: Path2D, color: string, width: number) {
+export function haloLine(ctx: CanvasRenderingContext2D, path: Path2D, color: string, width: number) {
   ctx.lineCap = "round";
   ctx.strokeStyle = HALO;
   ctx.lineWidth = width + 3;

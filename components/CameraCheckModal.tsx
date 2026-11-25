@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowCounterClockwiseIcon, CameraIcon, CameraSlashIcon, CheckIcon, CircleNotchIcon, CrosshairIcon, HandIcon, LaptopIcon, LockIcon, MicrophoneIcon, MicrophoneSlashIcon, RulerIcon, SlidersHorizontalIcon, WaveformIcon, XIcon } from "@phosphor-icons/react";
 import ChordDiagram, { type FingerMark } from "@/components/ChordDiagram";
 import CalibrationGuide from "@/components/CalibrationGuide";
+import { CalibrationLoupe, LOUPE_ZOOMS, useLoupeZoom } from "@/components/CalibrationLoupe";
 import ChordProgressionInput from "@/components/ChordProgressionInput";
 import { useT } from "@/i18n/LocaleProvider";
 import type { TKey } from "@/i18n/t";
@@ -198,6 +199,7 @@ export default function CameraCheckModal({
           : t(`camera.verdict.${v.kind}` as TKey);
   const verdictGood = verdict?.kind === "correct" || (verdict?.kind === "soundOnly" && verdict.matches);
   const mirror = cam.mirrored ? "scale-x-[-1]" : "";
+  const [loupeZoom, setLoupeZoom] = useLoupeZoom();
   // ?debug: every judged strum is saved as a WAV, for tuning
   // lib/stringCheck.ts on real takes; it stays on the device. The name says
   // what was read (per string: s rang, m missing, o open, u can't tell,
@@ -383,6 +385,20 @@ export default function CameraCheckModal({
                   </select>
                 </label>
                 <label className="flex items-center gap-2">
+                  {t("camera.loupeZoom")}
+                  <select
+                    value={loupeZoom}
+                    onChange={(e) => setLoupeZoom(Number(e.target.value))}
+                    className="tuner-select rounded-md border border-line bg-background px-2 py-1 text-foreground"
+                  >
+                    {LOUPE_ZOOMS.map((z) => (
+                      <option key={z} value={z}>
+                        {z}×
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
                     checked={cam.mirrored}
@@ -451,9 +467,13 @@ export default function CameraCheckModal({
             </div>
           )}
           {cam.calError && <p className="text-sm text-difficulty-dificil">{t(`camera.calError.${cam.calError}` as TKey)}</p>}
-          {/* Dark breaks the reading, so it's a warning; a smudge or glare is a hint. */}
+          {/* Dark breaks the reading, so it gets a hint of the warning red, mixed
+              halfway to grey: noticed, not alarming. A smudge or glare is plain grey. */}
           {running && cam.lightIssue && (
-            <p className={`text-sm ${cam.lightIssue === "dark" ? "text-difficulty-dificil" : "text-muted"}`} role="status">
+            <p
+              className={`text-sm ${cam.lightIssue === "dark" ? "text-[color-mix(in_oklab,var(--difficulty-dificil)_50%,var(--muted))]" : "text-muted"}`}
+              role="status"
+            >
               {t(`camera.light.${cam.lightIssue}` as TKey)}
             </p>
           )}
@@ -482,6 +502,7 @@ export default function CameraCheckModal({
               className={`block w-full ${mirror} ${running ? "" : "hidden"}`}
             />
             <canvas ref={canvasRef} className={`pointer-events-none absolute inset-0 h-full w-full ${mirror}`} />
+            <CalibrationLoupe active={cam.calibrating} videoRef={videoRef} overlayRef={canvasRef} mirrored={cam.mirrored} zoom={loupeZoom} />
             {!running && (
               <div className="flex aspect-video flex-col items-center justify-center gap-2 p-6 text-center text-sm text-white/80">
                 {cam.status === "loading" ? (

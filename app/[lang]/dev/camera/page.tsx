@@ -11,6 +11,7 @@
 
 import { ArrowCounterClockwiseIcon, CameraIcon, CameraSlashIcon, CircleNotchIcon, CrosshairIcon } from "@phosphor-icons/react";
 import CalibrationGuide from "@/components/CalibrationGuide";
+import { CalibrationLoupe } from "@/components/CalibrationLoupe";
 import { CALIBRATION_FRETS, type CalibrationError, type CalibrationFret } from "@/lib/fretMapping";
 import type { CameraControlName } from "@/lib/handTracking";
 import { useFingerCamera } from "@/lib/useFingerCamera";
@@ -157,6 +158,7 @@ export default function DevCamera() {
       >
         <video ref={videoRef} playsInline muted className={`block w-full ${mirror}`} />
         <canvas ref={canvasRef} className={`pointer-events-none absolute inset-0 h-full w-full ${mirror}`} />
+        <CalibrationLoupe active={cam.calibrating} videoRef={videoRef} overlayRef={canvasRef} mirrored={cam.mirrored} />
         {cam.status !== "running" && <div className="aspect-video" />}
       </div>
 
