@@ -168,3 +168,43 @@ educación; citar doi:10.1109/ACCESS.2026.3713562). Mismo criterio que arriba si
 ### Qué se podría reportar
 Precisión (cuerda, traste) por dedo antes y después de la corrección, sobre GuiFiR y sobre las
 grabaciones propias; confusión típica (¿siempre una cuerda hacia la 1ª?).
+
+## Mejoras después de la demo (after demo improvements, 2026-11-24)
+
+La demo del 2026-11-19 falló por las condiciones (luz de la sala, no se veía el traste 12 al
+calibrar), no por el código. Lista acordada, en orden; estado al día de hoy.
+
+### Lista corta
+1. **Aviso de luz antes y durante la revisión** — HECHO (`lib/lightCheck.ts`). Brillo, contraste y
+   nitidez del mástil (o alrededor de las manos antes de calibrar), con umbrales sacados de las
+   grabaciones propias. Ver [pruebas-manuales.md](pruebas-manuales.md).
+2. **Lupa al calibrar**: ampliación bajo el cursor al hacer los clics de cejuela y traste.
+3. **Puntos objetivo en vivo**: dibujar el diagrama del acorde sobre el propio mástil, a través de
+   la calibración. Guía primero, juez después.
+4. **"Guardar esta guitarra"**: conservar la calibración entre sesiones (IndexedDB), apoyada en el
+   clavijero, porque los trastes se parecen y el emparejamiento puede caer un traste corrido.
+   Encontrarla en cualquier parte de la imagen requiere emparejar descriptores (ORB); hoy
+   `reacquire()` solo alcanza unas decenas de píxeles. Riesgo: con otra luz puede no reconocerla.
+5. **Veto por oclusión** (resta de fondo): comparar cada casilla objetivo con una imagen del mástil
+   vacío. Solo dice "no": si la casilla se ve como diapasón vacío, ahí no hay dedo. No depende de 4:
+   la medición de trastes tras calibrar ya espera a que la mano salga del mástil. Bonus: los puntos
+   que RANSAC descarta (`neckTracking.ts:507`) son un mapa de oclusión que hoy se tira.
+6. **Video de respaldo grabado** para la defensa (sin código).
+
+### Técnicas estándar que aún no se usan
+1. **Apilado de fotogramas**: promediar ~10 cuadros del mástil quieto antes de medir trastes y para
+   calibrar sobre una imagen congelada (va junto con la lupa). Con poca luz reduce el ruido.
+2. **Aumento de datos con mala luz**: el refinador se entrenó con brillo 70–130 %, sin oscuridad,
+   desenfoque ni gamma (`scripts/refiner/train.py:53`). Reentrenar con esas variantes.
+3. **Confianza del refinador**: correr cada parche normal y espejado (ya se entrenó con espejo) y
+   promediar; si discrepan, la lectura pasa a "no seguro" en vez de un error confiado.
+4. **Curvas ROC para elegir umbrales** (`LOCK_STRING_RADIUS`, `WIRE_SLACK`, los de luz): respuesta
+   estándar a "¿por qué ese valor?" en la defensa. Trabajo de tesis, no de código.
+5. **Fusión ponderada por fiabilidad** de cámara y micrófono, en vez de la tabla de reglas de
+   `chordFusion.ts`; al menos nombrarla y justificar las reglas.
+6. **HMM / Viterbi** sobre el tiempo: el estabilizador y el bloqueo son una versión hecha a mano;
+   nombrarlo basta.
+
+Descartado por ahora: clasificador de imagen de acorde completo (solo acordes entrenados, datos de
+una sola persona), teléfono en el clavijero con linterna (probar con una grabación antes),
+revisión cuerda por cuerda con Pitchy, etiquetado automático con el audio (solo investigación).

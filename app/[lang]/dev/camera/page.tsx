@@ -216,6 +216,14 @@ export default function DevCamera() {
           </dd>
         </div>
         <div>
+          <dt className="text-muted">Luz</dt>
+          <dd>
+            {cam.lightNumbers
+              ? `brillo ${cam.lightNumbers.mean.toFixed(0)} · contraste ${cam.lightNumbers.contrast.toFixed(0)} · nitidez ${cam.lightNumbers.sharpness.toFixed(2)}${cam.lightIssue ? ` · ${cam.lightIssue}` : ""}`
+              : "—"}
+          </dd>
+        </div>
+        <div>
           <dt className="text-muted">Resolución</dt>
           <dd>{cam.stats ? `${cam.stats.width}×${cam.stats.height}` : "—"}</dd>
         </div>

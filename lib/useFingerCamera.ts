@@ -52,6 +52,7 @@ import { detectFretWires } from "./fretDetection";
 import { TipOffsets } from "./fingerRefiner";
 import { createFingerRefiner, type FingerRefiner } from "./fingerRefinerModel";
 import { createRtmPose, type RtmPose } from "./rtmPose";
+import { LightWatch, boxAround, lightIssue, lightStats, type LightIssue, type LightStats } from "./lightCheck";
 
 /** "high": RTMPose + its refiner, a ~30 MB download and slower corrections, for fingers the normal mode misreads. */
 export type Precision = "normal" | "high";
@@ -66,6 +67,8 @@ export type FretState = { state: "none" | "waiting" | "measured" | "model"; foun
 const FINGERTIPS = [8, 12, 16, 20];
 const FINGER_DIPS = [7, 11, 15, 19];
 const STATE_EVERY_MS = 200;
+/** Light check: a few times a second is plenty for light that changes slowly. */
+const LIGHT_EVERY_MS = 250;
 // Fingertip refiner (lib/fingerRefiner.ts): versioned paths, like the hand model's.
 const REFINER_MODEL = "/models/fingertip-refiner-v1.onnx";
 // High precision: RTMPose re-reads the hand, then the refiner trained on its points.
@@ -135,6 +138,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
   const [pullback, setPullback] = useState(PRESS_PULLBACK);
   const [neckState, setNeckState] = useState<NeckState>({ state: "off", points: 0, ms: 0 });
   const [fretState, setFretState] = useState<FretState>({ state: "none", found: 0, total: LAST_READ_FRET });
+  const [lightIssueShown, setLightIssueShown] = useState<LightIssue | null>(null);
+  const [lightNumbers, setLightNumbers] = useState<LightStats | null>(null);
 
   const trackerRef = useRef<HandTracker | null>(null);
   const refinerRef = useRef<FingerRefiner | null>(null);
@@ -329,6 +334,11 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       let lastHands = 0;
       let windowStart = performance.now();
       let warmedUp = false;
+      const lightWatch = new LightWatch();
+      let lastLight = -Infinity;
+      let lightShown: LightIssue | null = null;
+      let lightLatest: LightStats | null = null;
+      setLightIssueShown(null);
 
       const stopLoop = startFrameLoop(video, (frameTime) => {
         now = frameTime;
@@ -345,13 +355,15 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         const mirror = mirroredRef.current;
         const { caption, fingerColor, target } = optionsRef.current;
         ctx.clearRect(0, 0, w, h);
+        // The tracking copy of this frame, if neck following grabbed one.
+        let frameGray: Gray | null = null;
 
         // Neck following: move the calibration with the guitar before
         // anything is read off it this frame.
         const current = calRef.current;
         if (followRef.current && current) {
           const started = performance.now();
-          const gray = grab();
+          const gray = (frameGray = grab());
           const toPx = (p: Vec2) => ({ x: p.x * gray.width, y: p.y * gray.height });
           const handPx = frame.hands.flatMap((hand) => hand.landmarks.map(toPx));
           if (startNeckRef.current || !neckRef.current) {
@@ -382,6 +394,22 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           neckStatus = "off";
         }
         const cal = calRef.current;
+
+        // Light check, on the neck once calibrated, else around the hands (where
+        // the neck will be), else the whole picture.
+        if (now - lastLight >= LIGHT_EVERY_MS) {
+          lastLight = now;
+          const gray = frameGray ?? grab();
+          const box = cal
+            ? boxAround(cal.corners, 0.15, gray.width, gray.height)
+            : boxAround(frame.hands.flatMap((hand) => hand.landmarks), 0.5, gray.width, gray.height);
+          lightLatest = box ? lightStats(gray, box) : lightStats(gray);
+          const shownNow = lightWatch.update(lightIssue(lightLatest, !box), now);
+          if (shownNow !== lightShown) {
+            lightShown = shownNow;
+            setLightIssueShown(shownNow);
+          }
+        }
 
         // The fretting hand is the one with most fingertips over the neck;
         // the picking hand gets detected too and must not be read.
@@ -541,6 +569,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           setStableReadings([...shown]);
           setLocked([...lockedState]);
           setNeckState({ state: neckStatus, points: neckRef.current?.featureCount ?? 0, ms: neckMs });
+          setLightNumbers(lightLatest);
           frames = 0;
           inferenceTotal = 0;
           windowStart = now;
@@ -666,5 +695,9 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     neckState,
     fretState,
     measureFrets,
+    /** A lasting light problem (too dark, washed out, blurry) on the neck or around the hands, or null. */
+    lightIssue: lightIssueShown,
+    /** The latest light measurements behind it, for tuning on /dev/camera. */
+    lightNumbers,
   };
 }

@@ -451,6 +451,12 @@ export default function CameraCheckModal({
             </div>
           )}
           {cam.calError && <p className="text-sm text-difficulty-dificil">{t(`camera.calError.${cam.calError}` as TKey)}</p>}
+          {/* Dark breaks the reading, so it's a warning; a smudge or glare is a hint. */}
+          {running && cam.lightIssue && (
+            <p className={`text-sm ${cam.lightIssue === "dark" ? "text-difficulty-dificil" : "text-muted"}`} role="status">
+              {t(`camera.light.${cam.lightIssue}` as TKey)}
+            </p>
+          )}
           {cam.calibrated && cam.neckState.state === "lost" && (
             <p className="text-sm text-difficulty-dificil" role="status">
               {t("camera.lost")}

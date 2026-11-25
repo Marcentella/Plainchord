@@ -197,6 +197,24 @@ poca luz y una lámpara blanca.
   la revisión sigue funcionando con las puntas de MediaPipe.
 - **Sin revisar aún:** fluidez del video y demora al cambiar de acorde.
 
+### 2026-11-24 — Aviso de luz (localhost, cámara web)
+- **Probado:** revisión con cámara con la luz de la pieza encendida y apagada.
+- **Observado:** con la luz apagada aparece el aviso de poca luz (`camera.light.dark`); con luz no
+  aparece nada.
+- **No reproducible en casa:** un ambiente con poca luz. La única fuente es una lámpara de
+  escritorio y la exposición automática de la cámara la compensa siempre (la imagen se ve clara);
+  esta cámara no ofrece controles manuales de exposición.
+- **Borrosa y lavada (`/dev/camera`, fila "Luz"):** con huella en la lente o una bolsa plástica,
+  "borrosa" apareció solo un par de segundos; "lavada" nunca, ni con la lámpara directo a la lente
+  (imagen blanca: brillo 255, contraste 0). Causa: sin mano a la vista el aviso medía la imagen
+  entera y solo revisaba oscuridad. Los números sí lo detectaban: nitidez 0,01 con la huella, 0,00
+  con el reflejo, 0,41 en la pieza oscura pero nítida.
+- **Cambio:** sin mano a la vista también se revisan contraste y nitidez, esta última con un umbral
+  más bajo (0,1 en vez de 0,3) porque una pared lisa baja la nitidez de la imagen entera.
+- **Repetido tras el cambio:** con grasa de la frente en la lente, "borrosa" aparece bien. Con la lente
+  limpia a veces decía "borrosa" sin estarlo: el umbral cerca de la mano o el mástil bajó de 0,3 a
+  0,2, y "borrosa" y "lavada" pasan a ser una nota gris discreta; "poca luz" sigue en rojo.
+
 ---
 
 ## Revisión combinada cámara + micrófono
@@ -263,3 +281,4 @@ poca luz y una lámpara blanca.
 - Con el refinador en vivo: D de frente, fluidez del video y demora al cambiar de acorde.
 - Editar la progresión dentro del modal con la cámara activa (¿se mantiene la calibración?).
 - Otra cámara y otra luz, para la demo (la del lugar de la demo, si se conoce).
+- Aviso de luz: repetir "borrosa" y "lavada" tras el cambio; una sala con poca luz real.
