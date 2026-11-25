@@ -44,10 +44,10 @@ import {
 } from "./fretMapping";
 import { OneEuroFilter } from "./oneEuroFilter";
 import { NeckTracker, type Gray } from "./neckTracking";
-import { FingerLock, ReadingStabilizer, type FingerPosition, type FingerReading } from "./chordFingerCheck";
+import { FingerLock, ReadingStabilizer, expectedFingers, type FingerPosition, type FingerReading } from "./chordFingerCheck";
 import type { Chord } from "./chords";
 import { micErrorFor } from "./micInput";
-import { cssColor, drawClicks, drawFingertip, drawGrid, drawNeckPoints, drawSkeleton } from "./fingerCameraDraw";
+import { cssColor, drawClicks, drawFingertip, drawGrid, drawNeckPoints, drawSkeleton, drawTargets } from "./fingerCameraDraw";
 import { detectFretWires } from "./fretDetection";
 import { TipOffsets } from "./fingerRefiner";
 import { createFingerRefiner, type FingerRefiner } from "./fingerRefinerModel";
@@ -535,6 +535,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           shown = stable;
         }
         lockedState = lockedNow;
+        // Where the chord's fingers go, under the fingertips so a finger on its target covers it.
+        if (cal && chord) drawTargets(ctx, cal, expectedFingers(chord), lockedNow, w, h, scale);
         if (cal && smoothed) {
           const accent = cssColor("--accent", "#b8492a");
           tips.forEach((tip, i) =>

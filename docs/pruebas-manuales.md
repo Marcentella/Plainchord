@@ -223,6 +223,12 @@ poca luz y una lámpara blanca.
   "Desactivada"; guardado en el navegador).
 - **También:** el aviso de poca luz pasó de rojo a un rojo mezclado con gris, para que no alarme.
 
+### 2026-11-25 — Puntos de destino sobre el mástil (localhost, cámara web)
+- **Probado:** tras calibrar, elegir acordes en la revisión con cámara, con y sin cejilla (F).
+- **Observado:** los anillos blancos caen sobre el mástil con un tamaño acorde a la separación de las
+  cuerdas; la cejilla se ve bien como cápsula. Sin número de dedo a propósito: el diagrama al lado
+  ya lo muestra y un número no se leería a ese tamaño.
+
 ---
 
 ## Revisión combinada cámara + micrófono

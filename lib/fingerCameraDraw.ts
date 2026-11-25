@@ -6,6 +6,7 @@
  */
 import type { TrackedHand } from "./handTracking";
 import { LAST_READ_FRET, imageAt, wireAt, type Calibration, type Vec2 } from "./fretMapping";
+import type { Expected } from "./chordFingerCheck";
 
 const HALO = "rgba(0,0,0,0.75)";
 const BONE = "#7dd3fc";
@@ -152,6 +153,54 @@ export function drawFingertip(
   }
   drawLabel(ctx, String(finger), p.x * w, p.y * h, mirrored, 11 * scale);
   if (caption) drawLabel(ctx, caption, p.x * w, p.y * h - 20 * scale, mirrored, 12 * scale);
+}
+
+/** How far into its fret space a target sits: just behind the wire, where a finger should press. */
+const TARGET_ALONG = 0.65;
+
+/**
+ * Where the chord wants each finger, drawn on the neck itself: an open white
+ * ring sized to the strings around it (so it shrinks with the neck when the
+ * guitar is far), a barre as a capsule across its strings. A locked finger's
+ * target is skipped: its fingertip carries the white ring then, so the ring
+ * reads as "go here" and then "you're there".
+ */
+export function drawTargets(ctx: CanvasRenderingContext2D, cal: Calibration, expected: (Expected | null)[], skip: boolean[], w: number, h: number, scale: number) {
+  const px = (u: number, v: number) => {
+    const q = imageAt(cal, u, v);
+    return { x: q.x * w, y: q.y * h };
+  };
+  ctx.lineCap = "round";
+  expected.forEach((target, i) => {
+    if (!target || skip[i] || target.fret < 1) return;
+    const back = wireAt(target.fret - 1, cal.wires);
+    const front = wireAt(target.fret, cal.wires);
+    const u = back + (front - back) * TARGET_ALONG;
+    const [lo, hi] = target.span ?? [target.strings[0], target.strings[0]];
+    const a = px(u, lo / 5);
+    const b = px(u, hi / 5);
+    // A string spacing and a fret space here, in canvas pixels: the ring fits inside both.
+    const next = px(u, (lo + (lo < 5 ? 1 : -1)) / 5);
+    const gap = Math.hypot(next.x - a.x, next.y - a.y);
+    const space = Math.hypot(px(front, lo / 5).x - px(back, lo / 5).x, px(front, lo / 5).y - px(back, lo / 5).y);
+    const r = Math.max(2.5 * scale, Math.min(0.38 * gap, 0.3 * space));
+    const shape = new Path2D();
+    if (lo === hi) {
+      shape.arc(a.x, a.y, r, 0, Math.PI * 2);
+    } else {
+      // Capsule from a to b: two half circles joined by straight sides.
+      const n = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
+      shape.moveTo(a.x + r * Math.cos(n), a.y + r * Math.sin(n));
+      shape.lineTo(b.x + r * Math.cos(n), b.y + r * Math.sin(n));
+      shape.arc(b.x, b.y, r, n, n - Math.PI, true);
+      shape.lineTo(a.x - r * Math.cos(n), a.y - r * Math.sin(n));
+      shape.arc(a.x, a.y, r, n + Math.PI, n, true);
+      shape.closePath();
+    }
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fill(shape);
+    haloLine(ctx, shape, "white", 1.5 * scale);
+  });
 }
 
 /** Calibration clicks so far, numbered in click order. */
