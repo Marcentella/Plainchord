@@ -50,16 +50,23 @@ export default function LandingCompare() {
     const el = ref.current;
     if (!el) return;
     let swept = false;
+    let timer: ReturnType<typeof setTimeout>;
     // Under reduced motion the CSS drops the transition and the loops.
+    // The slider stays locked for the sweep's 1.4s (globals.css), so a
+    // finger still scrolling the page can't cut it short.
     const io = new IntersectionObserver(([entry]) => {
       setOnScreen(entry.isIntersecting);
       if (swept || entry.intersectionRatio < 0.6) return;
       swept = true;
       setSweeping(true);
       setPos(REST);
+      timer = setTimeout(() => setSweeping(false), 1400);
     }, { threshold: [0, 0.6] });
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      clearTimeout(timer);
+    };
   }, []);
 
   const motion = sweeping ? "landing-compare-sweep" : "";
@@ -156,10 +163,8 @@ export default function LandingCompare() {
           min={0}
           max={100}
           value={pos}
-          onChange={(e) => {
-            setSweeping(false);
-            setPos(Number(e.target.value));
-          }}
+          disabled={sweeping}
+          onChange={(e) => setPos(Number(e.target.value))}
           aria-label={t("landing.compareLabel")}
           className="landing-compare-range absolute inset-y-0 -left-[22px] w-[calc(100%+44px)]"
         />

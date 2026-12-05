@@ -842,13 +842,23 @@ dialog.tuner-dialog::backdrop {
 
 /* The real slider, invisible, laid over the frame. Its thumb is as tall as
    the frame and 44px wide, centred on the drawn divider, so grabbing the
-   divider anywhere drags it. pan-y keeps vertical swipes scrolling the page. */
+   divider anywhere drags it. pan-y keeps vertical swipes scrolling the page.
+   Only the thumb takes pointers: a touch elsewhere on the frame (someone
+   scrolling past on a phone) falls through to the page instead of jumping
+   the divider there. */
 .landing-compare-range {
   appearance: none;
   background: transparent;
   cursor: ew-resize;
   touch-action: pan-y;
   margin: 0;
+  pointer-events: none;
+}
+.landing-compare-range::-webkit-slider-thumb {
+  pointer-events: auto;
+}
+.landing-compare-range::-moz-range-thumb {
+  pointer-events: auto;
 }
 .landing-compare-range::-webkit-slider-runnable-track {
   height: 100%;
