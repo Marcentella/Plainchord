@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildTimeline,
+  loopSeconds,
   totalDurationSeconds,
   locateAtElapsed,
   startSecondsFor,
@@ -124,4 +125,13 @@ test("locateAtElapsedWithFraction stays within [0,1] and returns null outside th
   assert.equal(locateAtElapsedWithFraction(timeline, -0.1), null);
   assert.equal(locateAtElapsedWithFraction(timeline, 2), null);
   assert.equal(locateAtElapsedWithFraction([], 0), null);
+});
+
+test("loopSeconds: from the first looped note's start to the last one's end, across bars, in either order", () => {
+  const beat = (bar: number) => ({ position: 0, bar, notes: [] });
+  // 60 bpm: one second per quarter; bars of 2, 3 and 1 beats.
+  const timeline = buildTimeline([[beat(0), beat(0)], [beat(1), beat(1), beat(1)], [beat(2)]], 60);
+  assert.deepEqual(loopSeconds(timeline, { start: { barIdx: 0, colIdx: 1 }, end: { barIdx: 1, colIdx: 1 } }), { start: 1, end: 4 });
+  assert.deepEqual(loopSeconds(timeline, { start: { barIdx: 2, colIdx: 0 }, end: { barIdx: 1, colIdx: 2 } }), { start: 4, end: 6 });
+  assert.equal(loopSeconds(timeline, { start: { barIdx: 0, colIdx: 0 }, end: { barIdx: 7, colIdx: 0 } }), null);
 });

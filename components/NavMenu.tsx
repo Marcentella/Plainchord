@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BookOpenIcon, CompassIcon, GuitarIcon, ListIcon, MusicNotesIcon, RowsIcon } from "@phosphor-icons/react";
+import { BookOpenIcon, CompassIcon, GuitarIcon, ListIcon, MetronomeIcon, MusicNotesIcon, RowsIcon } from "@phosphor-icons/react";
 import { useT } from "@/i18n/LocaleProvider";
 import { href } from "@/i18n/routes";
 import { useLocale } from "@/i18n/useLocale";
 import TunerModal from "@/components/TunerModal";
+import MetronomePanel from "@/components/MetronomePanel";
+import { metronomeTool } from "@/lib/useMetronomeTool";
 
 // Guitar/BookOpen/Rows: Phosphor icons like every other icon in the header,
 // never emoji. Rows stands in for tab notation's
@@ -98,8 +100,20 @@ export default function NavMenu() {
             <MusicNotesIcon size={18} aria-hidden />
             {t("nav.tuner")}
           </button>
+          <button
+            onClick={() => {
+              setOpen(false);
+              metronomeTool.open();
+            }}
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover-fine:text-accent"
+          >
+            <MetronomeIcon size={18} aria-hidden />
+            {t("nav.metronome")}
+          </button>
         </div>
       )}
+      {/* Lives here, in the header, so it keeps ticking across pages. */}
+      <MetronomePanel />
       <TunerModal
         open={tunerOpen}
         onClose={() => {

@@ -1,14 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowCounterClockwiseIcon, CircleNotchIcon, FolderOpenIcon, MicrophoneIcon, PauseIcon, PlayIcon, SpeakerHighIcon, SpeakerXIcon, StopIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CaretDownIcon, CircleNotchIcon, EyeIcon, FolderOpenIcon, MicrophoneIcon, PauseIcon, PlayIcon, RepeatIcon, SpeakerHighIcon, SpeakerXIcon, StopIcon, ToolboxIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import PracticeToolbox from "@/components/PracticeToolbox";
 import { parseTab, MAX_BEATS } from "@/lib/parseTab";
+import { EXAMPLE_TAB, buildExampleTab } from "@/lib/exampleTab";
+import { EXTRA_ORDER, FEELS, FEEL_ORDER, feelOptions, generateTab, type Feel, type GenerateOptions } from "@/lib/generateTab";
+import { findChord, type Chord } from "@/lib/chords";
+import { formatChord } from "@/lib/notation";
+import { currentNotation } from "@/lib/useNotation";
 import type { Tab } from "@/lib/tab";
 import TabRenderer, { type TabRendererHandle } from "@/components/TabRenderer";
 import TabHistoryMenu from "@/components/TabHistoryMenu";
 import RecordTabModal from "@/components/RecordTabModal";
 import { listTabHistory, saveTabToHistory, deleteTabFromHistory, type TabHistoryEntry } from "@/lib/tabHistory";
 import { usePlayhead } from "@/lib/usePlayhead";
+import { compareBeats, type BeatLocation, type LoopSpan } from "@/lib/playhead";
+import { groupIntoBars } from "@/lib/groupIntoBars";
 import { useT } from "@/i18n/LocaleProvider";
 import { useLocale } from "@/i18n/useLocale";
 import { href } from "@/i18n/routes";
@@ -30,6 +38,10 @@ const ERROR_MESSAGE_KEY = {
 // registered Gp7To8Importer — this list is the only thing that was gating
 // it out, nothing in the actual parsing path needed to change.
 const GP_EXTENSIONS = [".gp3", ".gp4", ".gp5", ".gpx", ".gp"];
+// MusicXML (plain .musicxml/.xml or compressed .mxl) goes through the same
+// ScoreLoader; a part without tablature gets its strings and frets from
+// lib/fingering.ts (see lib/importGuitarPro.ts's tabFromPitches).
+const FILE_EXTENSIONS = [...GP_EXTENSIONS, ".musicxml", ".xml", ".mxl"];
 const MAX_TEXTAREA_HEIGHT = 320; // px — auto-grows up to this, scrolls internally beyond it
 
 const noSubscribe = () => () => {};
@@ -45,7 +57,7 @@ type ImportState =
 
 function hasGpExtension(name: string): boolean {
   const lower = name.toLowerCase();
-  return GP_EXTENSIONS.some((ext) => lower.endsWith(ext));
+  return FILE_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }
 
 // Artist, tuning, tempo — whichever of these a Guitar Pro import actually
@@ -102,6 +114,15 @@ export default function Tablatura() {
   // piece of state a future tap-tempo tool would also write into.
   const [bpmOverride, setBpmOverride] = useState<number | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
+  // Practice toolbox (components/PracticeToolbox.tsx). Per visit, not saved:
+  // a loop belongs to the tab on screen, and a new tab clears it.
+  const [loop, setLoop] = useState<LoopSpan | null>(null);
+  // Until a handle is first moved, a line under the controls says how.
+  const [loopTouched, setLoopTouched] = useState(false);
+  const [countIn, setCountIn] = useState(false);
+  const [click, setClick] = useState(false);
+  // The toolbox row's disclosure, below the wide-screen breakpoint.
+  const [toolsOpen, setToolsOpen] = useState(false);
   // Audio-to-tab ("escuchar y escribir") is an experiment now, not a
   // feature (plantechdifficulty.md, 2026-11-08): only /tablatura?debug shows
   // it, which also makes it download the analyzed WAV. Same
@@ -134,6 +155,17 @@ export default function Tablatura() {
   // loading state for a slower async gap (isImporting's Guitar Pro path).
   useEffect(() => {
     let cancelled = false;
+    // Arriving from /acordes' "Ver como tablatura": build it, then drop the
+    // query so a reload reopens it from history like any other tab.
+    const fromChords = (new URLSearchParams(location.search).get("chords") ?? "")
+      .split(",")
+      .map((name) => findChord(name))
+      .filter((chord) => chord !== undefined);
+    if (fromChords.length > 0) {
+      userInteractedRef.current = true;
+      showGenerated(fromChords, feelOptions("calm"));
+      window.history.replaceState(null, "", location.pathname);
+    }
     listTabHistory()
       .then((entries) => {
         if (cancelled) return;
@@ -156,7 +188,7 @@ export default function Tablatura() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
 
   // Auto-grow, capped, then scroll internally — replaces the manual resize
   // handle, which made no sense once this box also collapses to a pill the
@@ -170,13 +202,31 @@ export default function Tablatura() {
 
   // Every source (paste, Guitar Pro, recording) lands here once it has a
   // non-empty Tab: show it, collapse the input, and keep it in local history.
+  function clearLoop() {
+    setLoop(null);
+  }
+
   function showTab(tab: Tab, notices: string[]) {
     setState({ kind: "ok", tab, notices });
     setExpanded(false);
     setBpmOverride(null);
+    clearLoop();
     saveTabToHistory(tab)
       .then(refreshHistory)
       .catch(() => {});
+  }
+
+  function showGenerated(chords: Chord[], options: GenerateOptions) {
+    const title = chords.map((chord) => formatChord(chord.name, currentNotation())).join(" – ");
+    showTab(generateTab(chords, options, title), []);
+  }
+
+  // An original exercise (lib/exampleTab.ts), for whoever arrives without a
+  // tab of their own. Fills the box too, so it shows what a paste looks like.
+  function loadExample() {
+    userInteractedRef.current = true;
+    setText(EXAMPLE_TAB);
+    showTab(buildExampleTab(t("tab.exampleTitle")), []);
   }
 
   function applyTextChange(value: string) {
@@ -227,6 +277,7 @@ export default function Tablatura() {
         return;
       }
       const notices: string[] = [];
+      if (result.placedByPitch) notices.push(t("tab.placedByPitch"));
       if (result.unmappedTechniques > 0) notices.push(t("tab.unmappedTechniques"));
       showTab(result.tab, notices);
     } finally {
@@ -238,6 +289,25 @@ export default function Tablatura() {
     setState({ kind: "ok", tab: entry.tab, notices: [] });
     setExpanded(false);
     setBpmOverride(null);
+    clearLoop();
+  }
+
+  // Bucle on: a loop over the bar the playhead is on (the first bar if it
+  // hasn't moved), with handles to drag. Off: gone.
+  function handleLoopButton() {
+    if (loop || state.kind !== "ok") {
+      clearLoop();
+      return;
+    }
+    const bars = groupIntoBars(state.tab.beats);
+    const barIdx = currentLocation()?.barIdx ?? 0;
+    setLoop({ start: { barIdx, colIdx: 0 }, end: { barIdx, colIdx: bars[barIdx].length - 1 } });
+  }
+
+  // Clicking a beat outside the loop means going there: the loop lets go.
+  function handleSeek(location: BeatLocation) {
+    if (loop && (compareBeats(location, loop.start) < 0 || compareBeats(location, loop.end) > 0)) clearLoop();
+    seek(location);
   }
 
   function handleDeleteHistoryEntry(id: string) {
@@ -271,14 +341,43 @@ export default function Tablatura() {
   }
 
   const showInput = expanded || state.kind !== "ok";
+  // A generated tab (also from history or after a reload) keeps its controls.
+  const generatedFrom = state.kind === "ok" ? state.tab.generatedFrom : undefined;
+  const generated = generatedFrom && {
+    options: generatedFrom.options,
+    chords: generatedFrom.chords.map((name) => findChord(name)).filter((chord) => chord !== undefined),
+  };
   const subtitle = state.kind === "ok" ? tabSubtitle(state.tab) : null;
   const showTabArea = state.kind === "ok" || isImporting;
   const effectiveBpm = state.kind === "ok" ? (bpmOverride ?? state.tab.tempo ?? null) : null;
-  const { isPlaying, isLoading, play, pause, stop, seek, audioStatus, audioProgress, muted, setMuted } = usePlayhead(
+  const { isPlaying, isLoading, play, pause, stop, seek, currentLocation, audioStatus, audioProgress, muted, setMuted } = usePlayhead(
     state.kind === "ok" ? state.tab : null,
     effectiveBpm,
     tabRendererRef,
+    { loop, countIn, click },
   );
+
+  // Speed as a share of the tab's own tempo (Guitar Pro / MusicXML carry
+  // one); a plain-text paste has none, so its BPM field is the speed.
+  const SPEEDS = [100, 75, 50];
+  const baseTempo = state.kind === "ok" ? state.tab.tempo : undefined;
+  const speed = baseTempo ? Math.round(((bpmOverride ?? baseTempo) / baseTempo) * 100) : null;
+  function cycleSpeed() {
+    if (!baseTempo) return;
+    const next = SPEEDS[(SPEEDS.indexOf(speed ?? 100) + 1) % SPEEDS.length];
+    setBpmOverride(next === 100 ? null : Math.round((baseTempo * next) / 100));
+  }
+  const toolboxProps = {
+    loop: loop !== null,
+    onLoop: handleLoopButton,
+    speed,
+    speedDisabled: isPlaying || isLoading,
+    onSpeed: cycleSpeed,
+    countIn,
+    onCountIn: () => setCountIn((on) => !on),
+    click,
+    onClick: () => setClick((on) => !on),
+  };
 
   // Spacebar toggles play/pause while following along — same gate as the
   // transport buttons themselves (isImporting/effectiveBpm), so the
@@ -330,19 +429,31 @@ export default function Tablatura() {
       )}
 
       {showInput && (
-        <div className="w-full max-w-xl flex flex-col gap-2">
-          <label htmlFor="tab-input" className="text-sm font-medium">
-            {t("tab.inputLabel")}
-          </label>
+        // One label line, the box (six rows, so its placeholder already shows
+        // the format), then the two other ways in as a matching pair of tool
+        // pills, and the one line that says what PlainChord does with it.
+        <div className="w-full max-w-xl flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-4">
+            <label htmlFor="tab-input" className="text-sm font-medium">
+              {t("tab.inputLabel")}
+            </label>
+            <Link
+              href={href("guide", locale, "tablatura")}
+              className="text-xs text-muted underline underline-offset-2 transition hover-fine:text-accent"
+            >
+              {t("guide.howToReadTab")}
+            </Link>
+          </div>
           <div className="relative">
             <textarea
               ref={textareaRef}
               id="tab-input"
               value={text}
+              rows={6}
               onChange={(e) => applyTextChange(e.target.value)}
               placeholder={t("tab.inputPlaceholder")}
               spellCheck={false}
-              className={`themed-scrollbar w-full resize-none overflow-y-auto rounded-lg border bg-transparent px-4 py-2 font-mono text-sm transition-colors focus:border-accent focus:outline-2 focus:outline-accent focus:outline-offset-2 ${isDraggingFile ? "border-dashed border-accent" : "border-line"}`}
+              className={`themed-scrollbar w-full resize-none overflow-y-auto rounded-lg border bg-transparent px-4 py-3 font-mono text-sm leading-relaxed transition-colors focus:border-accent focus:outline-2 focus:outline-accent focus:outline-offset-2 pointer-coarse:text-base ${isDraggingFile ? "border-dashed border-accent" : "border-line"}`}
               style={{ maxHeight: MAX_TEXTAREA_HEIGHT }}
             />
             {/* pointer-events-none: purely visual, drag events keep landing
@@ -355,11 +466,10 @@ export default function Tablatura() {
               </div>
             )}
           </div>
-          <p className="text-xs text-muted">{t("tab.inputHint")}</p>
           <input
             ref={fileInputRef}
             type="file"
-            accept={GP_EXTENSIONS.join(",")}
+            accept={FILE_EXTENSIONS.join(",")}
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -367,14 +477,25 @@ export default function Tablatura() {
               e.target.value = ""; // lets picking the same file twice re-trigger onChange
             }}
           />
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isImporting}
-              className="text-xs text-muted underline transition hover-fine:text-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50 disabled:pointer-events-none"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-1.5 text-sm font-medium select-none transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50 disabled:pointer-events-none"
             >
-              {t("tab.gpPickerLink")}
+              <UploadSimpleIcon size={16} aria-hidden className="text-accent" />
+              {t("tab.openFile")}
+            </button>
+            <span className="text-xs text-muted">{t("tab.fileFormats")}</span>
+            <button
+              type="button"
+              onClick={loadExample}
+              disabled={isImporting}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-1.5 text-sm font-medium select-none transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50 disabled:pointer-events-none"
+            >
+              <EyeIcon size={16} aria-hidden className="text-accent" />
+              {t("tab.exampleLink")}
             </button>
             {debug && (
               <button
@@ -387,13 +508,8 @@ export default function Tablatura() {
                 {t("tab.recordLink")}
               </button>
             )}
-            <Link
-              href={href("guide", locale, "tablatura")}
-              className="text-xs text-muted underline transition hover-fine:text-accent"
-            >
-              {t("guide.howToReadTab")}
-            </Link>
           </div>
+          <p className="text-xs text-muted">{t("tab.inputHint")}</p>
         </div>
       )}
 
@@ -407,7 +523,17 @@ export default function Tablatura() {
         // Wider than the paste input on purpose — components/TabRenderer.tsx
         // now wraps bars with plain CSS flex-wrap, so a wide container is
         // what actually lets multiple bars sit per line instead of one.
-        <div className="w-full max-w-4xl flex flex-col gap-4">
+        <div className="relative w-full max-w-4xl flex flex-col gap-4">
+          {/* Wide screens: the toolbox as a rail in the left margin, sticky
+              so it stays at hand down a long tab. It hangs outside the
+              column, so the tab stays centred. */}
+          {!isImporting && state.kind === "ok" && (
+            <div className="absolute top-0 right-full bottom-0 mr-8 hidden xl:block">
+              <div className="sticky top-24">
+                <PracticeToolbox variant="rail" {...toolboxProps} />
+              </div>
+            </div>
+          )}
           {/* Document header, not the old "Tablatura cargada" pill — this
               lives with the render itself (not gated behind !showInput), so
               it stays visible even while "Importar otra" has reopened the
@@ -425,6 +551,37 @@ export default function Tablatura() {
                     {state.tab.title ?? t("tab.untitled")}
                   </h2>
                   {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
+                  {generated && (
+                    // Feel, then the extras that feel offers (lib/generateTab.ts), each regenerating in place.
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      <select
+                        aria-label={t("tab.feel")}
+                        value={generated.options.feel}
+                        onChange={(e) => showGenerated(generated.chords, feelOptions(e.target.value as Feel))}
+                        className="rounded-lg border border-line bg-background px-2.5 py-1 text-foreground transition hover-fine:border-accent"
+                      >
+                        {FEEL_ORDER.map((feel) => (
+                          <option key={feel} value={feel}>
+                            {t(`tab.feel.${feel}`)}
+                          </option>
+                        ))}
+                      </select>
+                      {EXTRA_ORDER.filter((extra) => extra in FEELS[generated.options.feel].extras).map((extra) => (
+                        <button
+                          key={extra}
+                          type="button"
+                          aria-pressed={generated.options[extra]}
+                          title={t(`tab.extra.${extra}Hint`)}
+                          onClick={() => showGenerated(generated.chords, { ...generated.options, [extra]: !generated.options[extra] })}
+                          className={`rounded-lg border px-2.5 py-1 touch-manipulation select-none transition-colors duration-[160ms] ${
+                            generated.options[extra] ? "border-accent text-foreground" : "border-line text-muted hover-fine:text-foreground"
+                          }`}
+                        >
+                          {t(`tab.extra.${extra}`)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )
             )}
@@ -522,7 +679,44 @@ export default function Tablatura() {
                   {t("tab.audioLoading", { percent: String(Math.round(audioProgress * 100)) })}
                 </span>
               )}
+              {/* Below the rail's breakpoint the toolbox folds out under this row. */}
+              <button
+                type="button"
+                onClick={() => setToolsOpen((open) => !open)}
+                aria-expanded={toolsOpen}
+                aria-controls="practice-tools"
+                className={`ml-auto inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 font-medium touch-manipulation select-none transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out xl:hidden ${
+                  toolsOpen || loop || countIn || click ? "border-accent" : "border-line"
+                }`}
+              >
+                <ToolboxIcon size={16} aria-hidden className="text-accent" />
+                {t("practice.toolbar")}
+                <CaretDownIcon size={14} aria-hidden className={`transition-transform duration-[220ms] ${toolsOpen ? "rotate-180" : ""}`} />
+              </button>
             </div>
+          )}
+
+          {!isImporting && state.kind === "ok" && (
+            // Same disclosure as the camera's "Ajustes": a grid row from 0fr
+            // to 1fr, inert while closed.
+            <div
+              id="practice-tools"
+              inert={!toolsOpen}
+              className={`grid transition-[grid-template-rows,opacity,margin] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] xl:hidden ${
+                toolsOpen ? "grid-rows-[1fr] opacity-100" : "-mt-4 grid-rows-[0fr] opacity-0"
+              }`}
+            >
+              <div className="overflow-hidden">
+                <PracticeToolbox variant="row" {...toolboxProps} />
+              </div>
+            </div>
+          )}
+
+          {!isImporting && state.kind === "ok" && loop && !loopTouched && (
+            <p role="status" className="flex items-center gap-2 text-sm">
+              <RepeatIcon size={16} aria-hidden className="shrink-0 text-accent" />
+              {t("practice.loopHint")}
+            </p>
           )}
 
           {!isImporting && state.kind === "ok" && audioStatus === "error" && (
@@ -579,7 +773,19 @@ export default function Tablatura() {
               </div>
             )
           ) : (
-            state.kind === "ok" && <TabRenderer ref={tabRendererRef} tab={state.tab} onSeek={seek} playing={isPlaying} />
+            state.kind === "ok" && (
+              <TabRenderer
+                ref={tabRendererRef}
+                tab={state.tab}
+                onSeek={handleSeek}
+                playing={isPlaying}
+                loop={loop}
+                onLoopChange={(next) => {
+                  setLoop(next);
+                  setLoopTouched(true);
+                }}
+              />
+            )
           )}
         </div>
       )}

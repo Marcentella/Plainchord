@@ -1,3 +1,5 @@
+import type { GenerateOptions } from "./generateTab.ts";
+
 /**
  * The one internal shape every tab source converges on (plain text today,
  * Guitar Pro via alphaTab later) — see FEATURES.md's data-flow diagram. The
@@ -94,6 +96,10 @@ export type TabBeat = {
    *  this from. Falls back to an implicit quarter
    *  note wherever it's absent; see lib/playhead.ts. */
   duration?: number;
+  /** A strummed chord's direction: "down" from the low string up to the high
+   *  one, as the hand moves. Drawn as a faint arrow before the chord, and
+   *  played as a brush stroke. Generated tabs and Guitar Pro strokes. */
+  strum?: "down" | "up";
 };
 
 export type Tab = {
@@ -105,10 +111,13 @@ export type Tab = {
   tempo?: number;
   /** Low string to high, e.g. ["E", "A", "D", "G", "B", "E"] — display names, not MIDI values. */
   tuning?: string[];
-  /** Same strings as `tuning`, low to high, but as exact MIDI note numbers (standard = [40, 45, 50, 55, 59, 64]) — `tuning` carries no octaves, so playback can't recover pitch from it. Guitar Pro imports only; unset means standard tuning. */
+  /** Same strings as `tuning`, low to high, but as exact MIDI note numbers (standard = [40, 45, 50, 55, 59, 64]) — `tuning` carries no octaves, so playback can't recover pitch from it. Guitar Pro imports, or a plain-text paste whose string labels spell a non-standard tuning; unset means standard tuning. */
   tuningMidi?: number[];
   /** General MIDI program of the imported track (25 = steel, 27 = clean, 30 = distortion...). Guitar Pro imports only; playback resolves it through playbackProgramFor (lib/tabToScore.ts), which falls back to clean guitar. */
   program?: number;
   /** e.g. {numerator:4, denominator:4} for 4/4. Guitar Pro imports and recordings (always 4/4 for now). */
   timeSignature?: { numerator: number; denominator: number };
+  /** Generated tabs only (lib/generateTab.ts): the chords and options it was
+   *  built from, kept with the tab so history and reloads can regenerate it. */
+  generatedFrom?: { chords: string[]; options: GenerateOptions };
 };

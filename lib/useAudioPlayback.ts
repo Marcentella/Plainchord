@@ -62,6 +62,7 @@ export function useAudioPlayback(onFinished: () => void) {
   const pipelineRef = useRef<Promise<Pipeline | null> | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const gainRef = useRef<GainNode | null>(null);
+  const ctxRef = useRef<AudioContext | null>(null);
   // The shipped preset (lib/toneChain.ts); /dev/synth changes it live for A/B.
   const toneRef = useRef<{ settings: ToneSettings; chain: ReturnType<typeof createToneChain> | null }>({
     settings: TONE_DEFAULT,
@@ -75,6 +76,11 @@ export function useAudioPlayback(onFinished: () => void) {
   // started yet (the worklet pre-buffers before it outputs anything).
   const anchorRef = useRef<{ ms: number; at: number | null }>({ ms: 0, at: null });
   const playingRef = useRef(false);
+  // How long from posting "play" until audio comes out (the worklet fills its
+  // buffer first): measured on each start, so a count-in can post "play"
+  // that much early and the first note lands right after the last click.
+  const startLatencyRef = useRef(0.15);
+  const playPostedRef = useRef<{ at: number; fromMs: number } | null>(null);
   const onFinishedRef = useRef(onFinished);
   useEffect(() => {
     onFinishedRef.current = onFinished;
@@ -114,9 +120,17 @@ export function useAudioPlayback(onFinished: () => void) {
       case "error":
         fail();
         break;
-      case "positionChanged":
-        anchorRef.current = { ms: message.currentTime, at: playingRef.current ? performance.now() : null };
+      case "positionChanged": {
+        const now = performance.now();
+        const posted = playPostedRef.current;
+        if (posted && playingRef.current && message.currentTime > posted.fromMs) {
+          const latency = (now - (message.currentTime - posted.fromMs) - posted.at) / 1000;
+          if (latency > 0 && latency < 1) startLatencyRef.current = latency;
+          playPostedRef.current = null;
+        }
+        anchorRef.current = { ms: message.currentTime, at: playingRef.current ? now : null };
         break;
+      }
       case "finished":
         playingRef.current = false;
         onFinishedRef.current();
@@ -151,6 +165,7 @@ export function useAudioPlayback(onFinished: () => void) {
         worklet.connect(gain).connect(tone.input);
         tone.output.connect(ctx.destination);
         gainRef.current = gain;
+        ctxRef.current = ctx;
 
         const worker = new Worker(new URL("./synth/synthWorker.ts", import.meta.url), { type: "module" });
         workerRef.current = worker;
@@ -199,7 +214,18 @@ export function useAudioPlayback(onFinished: () => void) {
   function play() {
     playingRef.current = true;
     anchorRef.current = { ms: anchorRef.current.ms, at: null };
+    playPostedRef.current = { at: performance.now(), fromMs: anchorRef.current.ms };
     post({ type: "play" });
+  }
+
+  /** Seconds from play() until sound, as last measured. */
+  function getStartLatency(): number {
+    return startLatencyRef.current;
+  }
+
+  /** False between play() and the first report: the heard position isn't moving yet. */
+  function isClockRunning(): boolean {
+    return anchorRef.current.at !== null;
   }
 
   function pause() {
@@ -213,6 +239,16 @@ export function useAudioPlayback(onFinished: () => void) {
     playingRef.current = false;
     anchorRef.current = { ms: 0, at: null };
     post({ type: "stop" });
+  }
+
+  /** Repeat [start, end) seconds seamlessly, or null to play through. Kept across reloads by the worker. */
+  function setLoop(range: { start: number; end: number } | null) {
+    post({ type: "setLoop", range: range && { startMs: range.start * 1000, endMs: range.end * 1000 } });
+  }
+
+  /** The pipeline's AudioContext once built, so the practice click shares its clock and output. */
+  function getContext(): AudioContext | null {
+    return ctxRef.current;
   }
 
   function seek(seconds: number) {
@@ -240,5 +276,5 @@ export function useAudioPlayback(onFinished: () => void) {
     toneRef.current.chain?.apply(settings);
   }
 
-  return { status, progress, muted, setMuted, ensureReady, play, pause, stop, seek, getElapsedSeconds, setTone };
+  return { status, progress, muted, setMuted, ensureReady, play, pause, stop, seek, setLoop, getContext, getElapsedSeconds, getStartLatency, isClockRunning, setTone };
 }

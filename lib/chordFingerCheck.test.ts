@@ -117,3 +117,35 @@ test("FingerLock: a locked barre unlocks when its tip slides down the fret", () 
   assert.equal(slid.locked[0], false);
   assert.equal(checkChord(F, slid.readings)[0].status, "wrongString");
 });
+
+test("FingerLock wide: holds a locked finger further along the fret, but never starts a lock off target", () => {
+  const wide = { wide: true };
+  // Sliding in from the wrong fret toward the target: no lock on the way.
+  const sliding = new FingerLock();
+  for (let t = 0; t <= 1000; t += 100) assert.equal(sliding.update(C, [at(4, 2), null, null, null], [pos(4, 1.2), null, null, null], t, wide).locked[0], false);
+  // Locked exactly, then drifting 0.4 of a fret past the wire: held with wide, lost without.
+  const drift = [at(4, 2), null, null, null];
+  const past = [pos(4, 1.4), null, null, null];
+  for (const [mode, held] of [[wide, true], [{}, false]] as const) {
+    const lock = new FingerLock();
+    lock.update(C, [at(4, 1), null, null, null], [pos(4, 0.5), null, null, null], 0, mode);
+    lock.update(C, [at(4, 1), null, null, null], [pos(4, 0.5), null, null, null], LOCK_MS, mode);
+    assert.equal(lock.update(C, drift, past, LOCK_MS + 50, mode).locked[0], held);
+  }
+});
+
+test("FingerLock rescue: a tip close to its target locks only while the spot is covered", () => {
+  const lock = new FingerLock();
+  const off = [at(3, 1), null, null, null];
+  // 0.88 of a string off: past the normal hold area (0.85), inside the rescue's (0.9).
+  const near = [pos(3.12, 0.5), null, null, null];
+  for (let t = 0; t <= 1000; t += 100) assert.equal(lock.update(C, off, near, t, { covered: [false, false, false, false] }).locked[0], false);
+  const covered = { covered: [true, false, false, false] };
+  lock.update(C, off, near, 1100, covered);
+  const r = lock.update(C, off, near, 1100 + LOCK_MS, covered);
+  assert.equal(r.locked[0], true);
+  assert.equal(r.via[0], "rescue");
+  assert.equal(lock.update(C, off, near, 1500 + LOCK_MS, covered).locked[0], true);
+  // Uncovered (the finger lifted) with the tip still read there: only the rescue held it, so it breaks.
+  assert.equal(lock.update(C, off, near, 1600 + LOCK_MS, {}).locked[0], false);
+});

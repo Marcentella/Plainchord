@@ -16,6 +16,9 @@ export const GRID_COLOR = "#facc15";
  *  model guesses it and it jumps around; it's never read, so it isn't drawn. */
 const THUMB = new Set([1, 2, 3, 4]);
 const FINGERTIP_INDICES = new Set([8, 12, 16, 20]);
+const WRIST = 0;
+/** The palm's wrist-to-knuckle lines, relative to the rest of the hand. */
+const PALM_ALPHA = 0.3;
 
 export function cssColor(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -58,24 +61,32 @@ export function drawSkeleton(
 ) {
   const p = hand.landmarks;
   const bones = new Path2D();
+  // The palm's sides, wrist to knuckles: fretting, the palm sits behind the
+  // neck and these cross the fingers and strings, so they're drawn dimmer.
+  const palm = new Path2D();
   for (const [a, b] of connections) {
     if (THUMB.has(a) || THUMB.has(b)) continue;
-    bones.moveTo(p[a].x * w, p[a].y * h);
-    bones.lineTo(p[b].x * w, p[b].y * h);
+    const path = a === WRIST || b === WRIST ? palm : bones;
+    path.moveTo(p[a].x * w, p[a].y * h);
+    path.lineTo(p[b].x * w, p[b].y * h);
   }
   // No dark outline here, unlike the grid: the light blue stands out on any
   // skin tone (no one's hand is that colour), and the outline made the hand
   // look heavy.
-  ctx.globalAlpha = faded ? 0.35 : 1;
+  const alpha = faded ? 0.35 : 1;
   ctx.lineCap = "round";
   ctx.strokeStyle = BONE;
   ctx.lineWidth = 2.5 * scale;
+  ctx.globalAlpha = alpha * PALM_ALPHA;
+  ctx.stroke(palm);
+  ctx.globalAlpha = alpha;
   ctx.stroke(bones);
   // Knuckles: a small dot on every joint but the thumb's and the fingertips
-  // (those get their own numbered dots).
+  // (those get their own numbered dots); the wrist's as dim as the palm.
   ctx.fillStyle = BONE;
   p.forEach((point, i) => {
     if (THUMB.has(i) || FINGERTIP_INDICES.has(i)) return;
+    ctx.globalAlpha = i === WRIST ? alpha * PALM_ALPHA : alpha;
     ctx.beginPath();
     ctx.arc(point.x * w, point.y * h, 3.5 * scale, 0, Math.PI * 2);
     ctx.fill();

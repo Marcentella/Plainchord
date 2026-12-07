@@ -18,6 +18,7 @@ import {
   cameraControls,
   createHandTracker,
   openCamera,
+  pickFrettingHand,
   setCameraControl,
   startFrameLoop,
   type CameraControls,
@@ -42,9 +43,10 @@ import {
   type CalibrationFret,
   type Vec2,
 } from "./fretMapping";
-import { OneEuroFilter } from "./oneEuroFilter";
+import { FINGERTIP_FILTER, OneEuroFilter, type OneEuroSettings } from "./oneEuroFilter";
 import { NeckTracker, type Gray } from "./neckTracking";
-import { FingerLock, ReadingStabilizer, expectedFingers, type FingerPosition, type FingerReading } from "./chordFingerCheck";
+import { FingerLock, ReadingStabilizer, expectedFingers, type FingerPosition, type FingerReading, type LockVia } from "./chordFingerCheck";
+import { COVERED_BELOW, targetSimilarity, type NeckSnapshot } from "./neckCover";
 import type { Chord } from "./chords";
 import { micErrorFor } from "./micInput";
 import { cssColor, drawClicks, drawFingertip, drawGrid, drawNeckPoints, drawSkeleton, drawTargets } from "./fingerCameraDraw";
@@ -98,6 +100,8 @@ export type FingerCameraOptions = {
   /** The chord being checked, read every frame. With one, fingers that read
    *  right lock in place (lib/chordFingerCheck.ts's FingerLock). */
   target?: () => Chord | undefined;
+  /** /dev/camera's lock experiments (lib/chordFingerCheck.ts's LockMode), read every frame: a wider lock area, and the covered-spot rescue. */
+  experiments?: () => { wide: boolean; rescue: boolean };
 };
 
 /** Fingertip press points of a hand in the neck plane, and how many sit on the neck. */
@@ -140,6 +144,10 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
   const [fretState, setFretState] = useState<FretState>({ state: "none", found: 0, total: LAST_READ_FRET });
   const [lightIssueShown, setLightIssueShown] = useState<LightIssue | null>(null);
   const [lightNumbers, setLightNumbers] = useState<LightStats | null>(null);
+  // Rescue experiment: how much each target spot still looks like the empty
+  // neck (null: no empty-neck picture yet), and which rule locked each finger.
+  const [coverScores, setCoverScores] = useState<(number | null)[] | null>(null);
+  const [lockVia, setLockVia] = useState<(LockVia | null)[]>([null, null, null, null]);
 
   const trackerRef = useRef<HandTracker | null>(null);
   const refinerRef = useRef<FingerRefiner | null>(null);
@@ -154,6 +162,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
   const mirroredRef = useRef(true);
   const followRef = useRef(true);
   const pullbackRef = useRef(PRESS_PULLBACK);
+  // Shared by every landmark's filter (they keep a reference), so /dev/camera can tune it live.
+  const filterSettings = useRef<OneEuroSettings>({ ...FINGERTIP_FILTER });
   const optionsRef = useRef(options);
   const neckRef = useRef<NeckTracker | null>(null);
   // Set when a calibration lands: the loop starts the neck tracker on the
@@ -230,8 +240,15 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     [],
   );
 
-  async function start() {
+  /** `file`: a recorded video instead of the webcam (/acordes?demo's backup for bad light). Played from memory, looped; never uploaded. */
+  async function start(file?: File) {
     const token = ++tokenRef.current;
+    // A calibration made on the webcam doesn't fit a recording's framing.
+    if (file) {
+      calRef.current = null;
+      neckRef.current = null;
+      setCalibrated(false);
+    }
     setStatus("loading");
     setReady(false);
     setProgress(0);
@@ -242,10 +259,12 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       // Camera and model in parallel: the permission prompt and the ~22 MB
       // first download overlap instead of adding up.
       const [camera, tracker] = await Promise.all([
-        openCamera().then((c) => {
-          cleanups.push(c.stop);
-          return c;
-        }),
+        file
+          ? null
+          : openCamera().then((c) => {
+              cleanups.push(c.stop);
+              return c;
+            }),
         trackerRef.current ? Promise.resolve(trackerRef.current) : createHandTracker(setProgress),
       ]);
       trackerRef.current = tracker; // kept across stop/start: reloading the model is the slow part
@@ -263,11 +282,23 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       if (token !== tokenRef.current) return;
 
       const video = videoRef.current!;
-      video.srcObject = camera.stream;
+      if (camera) {
+        video.srcObject = camera.stream;
+      } else {
+        // ponytail: the loop jumps back to the start; neck following may lose the neck there, recalibrate if so.
+        const url = URL.createObjectURL(file!);
+        video.src = url;
+        video.loop = true;
+        cleanups.push(() => {
+          video.removeAttribute("src");
+          video.load();
+          URL.revokeObjectURL(url);
+        });
+      }
       await video.play();
       if (token !== tokenRef.current) return;
-      trackRef.current = camera.track;
-      setControls(cameraControls(camera.track));
+      trackRef.current = camera?.track ?? null;
+      setControls(camera ? cameraControls(camera.track) : null);
       setDelegate(tracker.delegate);
       setStatus("running");
 
@@ -306,13 +337,18 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       // One filter pair per landmark of the hand being read: the skeleton,
       // knuckles and fingertips all come from the same smoothed points, so
       // what's drawn is exactly what's read.
-      const filters = Array.from({ length: 21 }, () => ({ x: new OneEuroFilter(), y: new OneEuroFilter() }));
-      const smooth = (hand: TrackedHand): TrackedHand => ({
+      const filterBank = () => Array.from({ length: 21 }, () => ({ x: new OneEuroFilter(filterSettings.current), y: new OneEuroFilter(filterSettings.current) }));
+      const filters = filterBank();
+      // The other hands (strumming; both, while neither is on the neck) are only
+      // drawn, never read, but unsmoothed they jitter in plain view (live test,
+      // 2026-11-25): they get their own filters. Two, as numHands is 2.
+      const otherFilters = [filterBank(), filterBank()];
+      const smooth = (hand: TrackedHand, bank = filters): TrackedHand => ({
         ...hand,
         landmarks: hand.landmarks.map((p, i) => ({
           // Filtered in pixels, the filter's tuning unit.
-          x: filters[i].x.filter(p.x * canvas.width, now / 1000) / canvas.width,
-          y: filters[i].y.filter(p.y * canvas.height, now / 1000) / canvas.height,
+          x: bank[i].x.filter(p.x * canvas.width, now / 1000) / canvas.width,
+          y: bank[i].y.filter(p.y * canvas.height, now / 1000) / canvas.height,
           z: p.z,
         })),
       });
@@ -329,6 +365,13 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       const previous: FingerReading[] = [null, null, null, null];
       let stable: FingerReading[] = [null, null, null, null];
       let lastSeen = 0;
+      // Where the fretting hand's wrist was, so the same hand keeps being read.
+      let frettingWrist: Vec2 | null = null;
+      let frettingSeen = 0;
+      // The empty neck, taken with the fret measuring when the hand is off it (rescue experiment).
+      let emptyNeck: NeckSnapshot | null = null;
+      let scores: (number | null)[] | null = null;
+      let viaState: (LockVia | null)[] = [null, null, null, null];
       let frames = 0;
       let inferenceTotal = 0;
       let lastHands = 0;
@@ -353,7 +396,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           setReady(true);
         }
         const mirror = mirroredRef.current;
-        const { caption, fingerColor, target } = optionsRef.current;
+        const { caption, fingerColor, target, experiments } = optionsRef.current;
         ctx.clearRect(0, 0, w, h);
         // The tracking copy of this frame, if neck following grabbed one.
         let frameGray: Gray | null = null;
@@ -411,17 +454,18 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           }
         }
 
-        // The fretting hand is the one with most fingertips over the neck;
-        // the picking hand gets detected too and must not be read.
+        // The fretting hand has fingertips over the neck (the picking hand gets
+        // detected too and must not be read); the one already read keeps it.
         let fretting: TrackedHand | null = null;
         if (cal) {
-          let best = 0;
-          for (const hand of frame.hands) {
-            const { onNeckCount } = neckPoints(hand, cal, pullbackRef.current);
-            if (onNeckCount > best) {
-              best = onNeckCount;
-              fretting = hand;
-            }
+          const last = frettingWrist && now - frettingSeen < LOST_HAND_MS ? frettingWrist : null;
+          fretting = pickFrettingHand(
+            frame.hands.map((hand) => ({ hand, onNeck: neckPoints(hand, cal, pullbackRef.current).onNeckCount })),
+            last,
+          );
+          if (fretting) {
+            frettingWrist = fretting.landmarks[0];
+            frettingSeen = now;
           }
         }
 
@@ -432,6 +476,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           if (!handOnNeck || now - measureRef.current > MEASURE_WAIT_MS) {
             measureRef.current = null;
             const measured = detectFretWires(grabFull(), cal);
+            // Only a picture without the hand on it is an empty neck.
+            emptyNeck = handOnNeck ? null : { gray: frameGray ?? grab(), cal: measured ? { ...cal, wires: measured.wires, found: measured.found } : cal };
             if (measured) {
               const from = Array.from({ length: LAST_READ_FRET + 1 }, (_, n) => wireAt(n, cal.wires));
               calRef.current = { ...cal, wires: measured.wires, found: measured.found };
@@ -462,10 +508,15 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         // the first hand found is the one smoothed and drawn in full.
         const main = cal ? fretting : (frame.hands[0] ?? null);
         const smoothed = main ? smooth(main) : null;
-        for (const hand of frame.hands) {
-          if (hand === main) continue;
-          drawSkeleton(ctx, hand, tracker.connections, w, h, scale, cal !== null);
-        }
+        const others = frame.hands.filter((hand) => hand !== main);
+        otherFilters.forEach((bank, k) => {
+          if (others[k]) drawSkeleton(ctx, smooth(others[k], bank), tracker.connections, w, h, scale, cal !== null);
+          else
+            bank.forEach((f) => {
+              f.x.reset();
+              f.y.reset();
+            });
+        });
         if (smoothed) {
           lastSeen = now;
           drawSkeleton(ctx, smoothed, tracker.connections, w, h, scale, false);
@@ -492,7 +543,9 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
             fullGrabber.height = video.videoHeight;
             fullCtx.drawImage(video, 0, 0);
             const frame = fullCtx.getImageData(0, 0, video.videoWidth, video.videoHeight);
-            const asked = FINGERTIPS.map((tip) => neckUV(cal, main.landmarks[tip]));
+            // Offsets are measured from the smoothed tip, the one they're added to: from the raw
+            // tip, each answer carried that frame's jitter into the dots (live test, 2026-11-25).
+            const asked = FINGERTIPS.map((tip) => neckUV(cal, smoothed.landmarks[tip]));
             (high ? high.rtm.detect(frame, main.landmarks) : Promise.resolve(main.landmarks))
               .then((hand) => refiner.refine(frame, cal, hand))
               .then((answer) => {
@@ -528,11 +581,20 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         const chord = cal ? target?.() : undefined;
         let lockedNow = [false, false, false, false];
         if (chord) {
-          const result = fingerLock.update(chord, stable, positions, now);
+          const tried = experiments?.();
+          scores = null;
+          if (tried?.rescue && emptyNeck && cal) scores = targetSimilarity(emptyNeck, frameGray ?? grab(), cal, expectedFingers(chord));
+          const result = fingerLock.update(chord, stable, positions, now, {
+            wide: tried?.wide,
+            covered: scores?.map((score) => score !== null && score < COVERED_BELOW),
+          });
           shown = result.readings;
           lockedNow = result.locked;
+          viaState = result.via;
         } else {
           shown = stable;
+          scores = null;
+          viaState = [null, null, null, null];
         }
         lockedState = lockedNow;
         // Where the chord's fingers go, under the fingertips so a finger on its target covers it.
@@ -572,6 +634,10 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           setLocked([...lockedState]);
           setNeckState({ state: neckStatus, points: neckRef.current?.featureCount ?? 0, ms: neckMs });
           setLightNumbers(lightLatest);
+          if (experiments) {
+            setCoverScores(scores && [...scores]);
+            setLockVia([...viaState]);
+          }
           frames = 0;
           inferenceTotal = 0;
           windowStart = now;
@@ -694,6 +760,10 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     setFollow,
     pullback,
     setPullback,
+    /** /dev/camera: retune the landmark smoothing live. */
+    tuneFilter: (values: Partial<OneEuroSettings>) => Object.assign(filterSettings.current, values),
+    /** /dev/camera: MediaPipe's confidence thresholds (lib/handTracking.ts's setConfidence). */
+    setHandConfidence: (value: number) => trackerRef.current?.setConfidence(value).catch(() => {}),
     neckState,
     fretState,
     measureFrets,
@@ -701,5 +771,9 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     lightIssue: lightIssueShown,
     /** The latest light measurements behind it, for tuning on /dev/camera. */
     lightNumbers,
+    /** With `experiments.rescue`: each target spot's similarity to the empty neck (below COVERED_BELOW = covered), or null without an empty-neck picture. */
+    coverScores,
+    /** With `experiments`: which rule locked each finger. */
+    lockVia,
   };
 }

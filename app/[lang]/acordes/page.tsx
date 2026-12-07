@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { CameraIcon, CheckIcon, CircleNotchIcon, CodeIcon, MicrophoneIcon, StopIcon } from "@phosphor-icons/react";
+import { CameraIcon, CheckIcon, CircleNotchIcon, CodeIcon, MicrophoneIcon, MusicNotesIcon, StopIcon } from "@phosphor-icons/react";
+import { useRouter } from "next/navigation";
 import ChordDiagram from "@/components/ChordDiagram";
 import CameraCheckModal from "@/components/CameraCheckModal";
 import ChordNotFound from "@/components/ChordNotFound";
@@ -35,6 +36,7 @@ const isChord = (canonical: string) => findChord(canonical) !== undefined;
 export default function ChordLibrary() {
   const t = useT();
   const locale = useLocale();
+  const router = useRouter();
   // `input` is the box's text in the active notation; KeySection,
   // localStorage and every chord lookup stay American (see useNotationText).
   const {
@@ -353,7 +355,7 @@ export default function ChordLibrary() {
               onClick={micActive ? playAlong.stop : playAlong.start}
               disabled={!micActive && playAlong.index < 0}
               title={!micActive && playAlong.index < 0 ? t("playAlong.noChords") : undefined}
-              className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:text-muted disabled:hover-fine:border-line disabled:active:scale-100 ${micActive ? "border-difficulty-dificil text-difficulty-dificil" : "border-line"}`}
+              className={`flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-sm font-medium transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:text-muted disabled:hover-fine:border-line disabled:active:scale-100 ${micActive ? "border-difficulty-dificil text-difficulty-dificil" : "border-line"}`}
             >
               {micActive ? <StopIcon size={16} aria-hidden /> : <MicrophoneIcon size={16} aria-hidden className="text-accent" />}
               {micActive ? t("playAlong.stop") : t("playAlong.start")}
@@ -362,10 +364,23 @@ export default function ChordLibrary() {
               onClick={() => setCameraOpen(true)}
               disabled={cameraChords.length === 0}
               title={cameraChords.length === 0 ? t("camera.noChords") : undefined}
-              className="flex items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-sm font-medium transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:text-muted disabled:hover-fine:border-line disabled:active:scale-100"
+              className="flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-1.5 text-sm font-medium transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:text-muted disabled:hover-fine:border-line disabled:active:scale-100"
             >
               <CameraIcon size={16} aria-hidden className="text-accent" />
               {t("camera.open")}
+            </button>
+            {/* The progression as a tab on /tablatura (lib/generateTab.ts); its feel is picked there. */}
+            <button
+              onClick={() => {
+                const names = playAlongTargets.filter((c) => c !== undefined).map((c) => c.name);
+                router.push(`${href("tab", locale)}?${new URLSearchParams({ chords: names.join(",") })}`);
+              }}
+              disabled={cameraChords.length === 0}
+              title={cameraChords.length === 0 ? t("playAlong.noChords") : undefined}
+              className="flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-1.5 text-sm font-medium transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:text-muted disabled:hover-fine:border-line disabled:active:scale-100"
+            >
+              <MusicNotesIcon size={16} aria-hidden className="text-accent" />
+              {t("tab.fromChords")}
             </button>
           </div>
           <button
@@ -411,7 +426,8 @@ export default function ChordLibrary() {
               </p>
             )}
             {(playAlong.status === "denied" || playAlong.status === "unavailable") && (
-              <p className="text-difficulty-dificil">
+              // Reads, then fades; when the fade ends play-along goes back to idle and the line is gone.
+              <p className="fade-out-later text-difficulty-dificil" onAnimationEnd={playAlong.stop}>
                 {t(playAlong.status === "denied" ? "tuner.permissionDenied" : "tuner.noMicrophone")}
               </p>
             )}

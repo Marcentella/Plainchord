@@ -197,6 +197,14 @@ poca luz y una lámpara blanca.
   la revisión sigue funcionando con las puntas de MediaPipe.
 - **Sin revisar aún:** fluidez del video y demora al cambiar de acorde.
 
+### 2026-11-19 — Demo en clase (sala de clases, de pie)
+- **Luz:** la iluminación de la sala era mala y el modelo leyó poco bien.
+- **Calibración:** de pie y estirando el brazo hacia el mouse, lejos de la pantalla, los dos puntos
+  del traste 12 no se distinguían (astigmatismo); los clics se hicieron a ojo. En la casa, sentado y
+  cerca de la pantalla, no había pasado.
+- **Pendiente a considerar:** ayuda para apuntar los clics (por ejemplo, una lupa al calibrar), o
+  calibrar en el traste 5 o 7 cuando la pantalla queda lejos.
+
 ### 2026-11-24 — Aviso de luz (localhost, cámara web)
 - **Probado:** revisión con cámara con la luz de la pieza encendida y apagada.
 - **Observado:** con la luz apagada aparece el aviso de poca luz (`camera.light.dark`); con luz no
@@ -228,6 +236,27 @@ poca luz y una lámpara blanca.
 - **Observado:** los anillos blancos caen sobre el mástil con un tamaño acorde a la separación de las
   cuerdas; la cejilla se ve bien como cápsula. Sin número de dedo a propósito: el diagrama al lado
   ya lo muestra y un número no se leería a ese tamaño.
+
+### 2026-11-25 — Bloqueo amplio, rescate y ajustes de la mano (localhost, `/dev/camera`)
+- **Probado:** con un acorde elegido, el "área de bloqueo amplia" y el rescate (punto tapado
+  comparado con la foto del mástil vacío); luego el suavizado y la confianza mínima de mano.
+- **Observado:** el área amplia al principio también iniciaba el bloqueo: un dedo que venía desde
+  el traste equivocado quedaba bloqueado antes de estar en su sitio. Se dejó en un solo sentido:
+  el bloqueo empieza solo con una lectura exacta y el área amplia solo lo sostiene. Sigue sin estar
+  claro si se siente mejor; más permisivo se siente bien.
+- **Error encontrado:** la mano que rasguea (la que no se lee) se dibujaba sin suavizar, por eso
+  temblaba con el puño quieto y los controles del filtro no cambiaban nada. Ahora se suaviza igual.
+  Solo afectaba al dibujo, no a las lecturas.
+- **Ajustes elegidos:** beta del filtro 0,02 → 0,015 (corte mínimo sin cambios, 1,2 Hz) y
+  confianza mínima de mano 0,5 → 0,7, porque a veces el antebrazo se tomaba por una mano. Falta
+  probar 0,7 con poca luz.
+- **Después:** los valores nuevos no dieron problemas; cambiar la confianza reinicia el modelo un
+  momento. El área amplia y el rescate fueron difíciles de evaluar: una vez detectó de golpe algo
+  sobre la guitarra, sin poder repetirlo. Resultado no concluyente.
+- **También:** las dos líneas de la palma (muñeca a nudillos del índice y del meñique) pasaron a
+  dibujarse tenues, porque al tocar la palma queda detrás del mástil y tapaban los dedos. Mejor así.
+- **Revertido:** con confianza 0,7 la mano tardaba en aparecer y costaba que la tomara, con sábanas
+  beige detrás (poco contraste con la piel). Vuelve a 0,5: con poca luz pasaría lo mismo.
 
 ---
 
@@ -278,6 +307,10 @@ poca luz y una lámpara blanca.
 - **Observado:** las cejillas de B y los acordes sus se reconocen con facilidad. En "Tocar junto" Am y Am7 también cuestan; un rasgueo fuerte ayuda.
 - **Diferencia con la señal directa (83 %, 14/10):** cambió el método de lectura (por rasgueo, 450 ms después), así que la mejora no se atribuye solo al micrófono. G7, B y Bb, que fallaban en octubre, pasaron 3/3.
 
+### 2026-11-18 — Teléfono Android (producción)
+- **Probado:** afinador con guitarra real (afinar la guitarra completa) y una progresión en "Tocar" con el micrófono del teléfono.
+- **Resultado:** ambos funcionan sin dificultad. No se midió el porcentaje con el protocolo de 28 acordes × 3 rasgueos.
+
 ## Navegación con teclado (KPI-05)
 
 ### 2026-11-18 — 13 tareas solo con teclado, Firefox de escritorio
@@ -289,6 +322,23 @@ poca luz y una lámpara blanca.
   - La ventana de una técnica no recibía el foco, así que las flechas movían la página. Ahora lo recibe, Esc lo devuelve a la nota y Tab pasa a la técnica siguiente en vez de saltar al pie de página.
 - **Limitación:** la calibración de la cámara exige hacer clic en cuatro puntos del video; no tiene alternativa con teclado.
 - **Observado:** abrir un menú no cierra el que está abierto (hay que cerrarlo con Esc antes). El permiso de micrófono y cámara es una ventana de Firefox, alcanzable con teclado por un recorrido poco evidente. El riel bajo la tablatura permite avanzar y retroceder en ella con el teclado.
+
+## Estrés en el cliente
+
+### 2026-11-18 — Tablatura de 1 200 compases, Chrome de escritorio (producción)
+- **Probado:** archivo Guitar Pro 7 propio, generado con alphaTab (`estres-1200.gp`, 255 KB, sin canción: ejercicio con corcheas, bend, vibrato, slide, hammer-on y acordes en ciclo). Se importó en /es/tablatura, se recorrió entera, se reprodujo y se abrió la ventana de una técnica. Medido con PerformanceObserver (tareas largas y eventos) y los intervalos entre fotogramas (monitor de 144 Hz).
+- **Resultado:** de importar a ver la tablatura, 1,94 s; tareas largas durante la carga de 306, 611 y 106 ms (la mayor, 0,6 s); 59 MB de memoria, 63 MB al reproducir.
+  - Recorrer los 1 200 compases en 15 s: 120 fotogramas por segundo, p95 de 14 ms, máximo de 21 ms, ninguna tarea larga.
+  - Reproducción (15 s): 115 fotogramas por segundo, máximo de 21 ms, ninguna tarea larga; el cursor sigue la nota.
+  - Clic en una nota con técnica: la ventana se abre en 136 ms. Detener la reproducción: 168 ms. Ambos bajo los 200 ms que Google considera buena respuesta (INP).
+- **Criterio (sin bloqueos, p95 ≤ 1 s):** cumplido. La única pausa notable es la de 0,6 s al importar, una sola vez.
+- **Ojo al medir:** con la ventana de Chrome tapada por otra, el navegador baja la animación a 1 fotograma por segundo y la medición sale falsa; hay que tenerla al frente.
+
+### 2026-11-18 — 30 minutos de micrófono en "Tocar" (producción, Chrome de escritorio)
+- **Probado:** /es/acordes con G - D - Em - C, "Tocar" escuchando 30,6 min seguidos con el micrófono de la webcam; rasgueos al inicio y al final, ruido de la pieza entre medio. Muestra cada 30 s (61 muestras) de memoria, fotogramas y tareas largas.
+- **Resultado:** 144 fotogramas por segundo en las 61 muestras (el máximo del monitor), p95 de 7 ms y máximo de 14 ms; ninguna tarea larga. La memoria oscila entre 24 y 55 MB por la recolección de basura y termina en 30 MB, sin crecer con el tiempo. Al final seguía escuchando y avanzando por la progresión (llegó a Em).
+- **Criterio (sin bloqueos, p95 ≤ 1 s):** cumplido.
+- **Servidor (k6 con 200 usuarios):** no se ejecutó. PlainChord no tiene lógica de servidor: Vercel solo entrega archivos estáticos desde su CDN, así que la prueba mediría la red de Vercel y consumiría la transferencia del plan Hobby.
 
 ## Pruebas pendientes
 - Micrófono por rasgueo con un teléfono (la Focusrite y la webcam ya se probaron).

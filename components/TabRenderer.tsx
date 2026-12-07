@@ -5,6 +5,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type ReactNode,
   type Ref,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -14,7 +15,7 @@ import type { Tab, TabBeat, TabNote, TechniqueSymbol } from "@/lib/tab";
 import { CONNECTING_TECHNIQUES } from "@/lib/tab";
 import { groupIntoBars } from "@/lib/groupIntoBars";
 import { allGlossaryEntries, localizedEntry } from "@/lib/glossary";
-import type { BeatLocation } from "@/lib/playhead";
+import { compareBeats, type BeatLocation, type LoopSpan } from "@/lib/playhead";
 import { usePrefersReducedMotion } from "@/lib/usePrefersReducedMotion";
 import TechniquePopup from "@/components/TechniquePopup";
 import { useT } from "@/i18n/LocaleProvider";
@@ -100,6 +101,16 @@ const HARMONIC_LABEL_BEND_OFFSET_X = 2;
 // no synchronous way to measure real rendered text width; this errs a
 // little wide, the safe direction, same reasoning as CUTOUT_CHAR_WIDTH.
 const HARMONIC_LABEL_WIDTH = 17;
+// Palm mute shares the harmonic label's row (the one nearest the staff):
+// "P.M." at the start of each run of palm-muted beats, then a dashed line
+// to the run's end with a small closing tick, the way tab books write it.
+// A harmonic label keeps its own column; the dashes skip it.
+const PM_LABEL_WIDTH = HARMONIC_LABEL_WIDTH;
+// A bend whose shaft would cross a held note above it (an oblique or unison
+// bend: the low note bends, the note above rings unbent) goes up beside the
+// column instead, from the bent digit's right side, as Guitar Pro draws it.
+// Clear of a two-digit fret's half width (~7.5px).
+const BEND_SIDE_OFFSET = 10;
 // One mark per BEAT, same "shared, not per-note" reasoning as the bend
 // arrow above — and always in this same fixed spot, whether or not the beat
 // also has a bend. Originally drawn inline right after the fret digit, but
@@ -185,6 +196,9 @@ const CUTOUT_MAX_WIDTH = COL_W - 4;
 // A minimum, not fixed: a wider label ("h10") pushes it further out (see
 // accentOffset in noteEls), or the chevron lands on the last digit.
 const ACCENT_MARK_OFFSET = 13;
+/** How far left of a column's centre a strum arrow runs: clear of a
+ *  two-digit fret's cutout (about 7.5px each side), inside the column. */
+const STRUM_ARROW_X = 11;
 // Reserved below every bar, always, for the seek rail. Lives below rather
 // than above for the same reason bend arrows only ever grow upward into
 // BEND_HEADROOM: the space below the low-E string is unconditionally free
@@ -267,9 +281,9 @@ function withTechniques(note: TabNote, keep: (symbol: TechniqueSymbol) => boolea
 }
 
 // Techniques drawn as their own separate mark, each opening its own popup.
-const OWN_MARK_TECHNIQUES: TechniqueSymbol[] = ["~", ">"];
+const OWN_MARK_TECHNIQUES: TechniqueSymbol[] = ["~", ">", "PM", "T"];
 
-/** The digit's own popup: everything without its own mark (vibrato, accent) — unless that's all there is. */
+/** The digit's own popup: everything without its own mark (vibrato, accent, palm mute, tapping) — unless that's all there is. */
 function digitPopupNote(note: TabNote): TabNote {
   const rest = withTechniques(note, (s) => !OWN_MARK_TECHNIQUES.includes(s));
   return rest.techniques.length > 0 ? rest : note;
@@ -336,14 +350,102 @@ type Selected = {
   triggerId: string;
 };
 
+/**
+ * The note column nearest a point among a renderer's bar <svg>s: the bar on
+ * the closest row (then the closest along it), and the column under x,
+ * clamped to that bar. Plain DOM reads, called only from pointer events.
+ */
+function nearestNoteIn(container: Element, x: number, y: number): BeatLocation | null {
+  let best: { svg: SVGSVGElement; rect: DOMRect } | null = null;
+  let bestScore = Infinity;
+  for (const svg of container.querySelectorAll<SVGSVGElement>("svg[data-bar]")) {
+    const rect = svg.getBoundingClientRect();
+    const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+    const dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
+    const score = dy * 10000 + dx; // the right row first, then the nearest bar on it
+    if (score < bestScore) {
+      bestScore = score;
+      best = { svg, rect };
+    }
+  }
+  if (!best) return null;
+  const beats = Number(best.svg.dataset.beats);
+  const colIdx = Math.min(beats - 1, Math.max(0, Math.floor(((x - best.rect.left) / best.rect.width) * beats)));
+  return { barIdx: Number(best.svg.dataset.bar), colIdx };
+}
+
+/**
+ * One end of the practice loop, the way audio editors mark one: a bracket on
+ * the band's edge opening inward, with a grip on the staff's middle. Both sit
+ * between columns, clear of every digit and of the marks above the staff.
+ * Dragged (TabRenderer snaps it to notes, across bars and lines) or moved a
+ * note at a time with the arrow keys.
+ */
+function LoopHandle(props: {
+  which: "start" | "end";
+  edgeX: number;
+  label: string;
+  valueText: string;
+  value: number;
+  max: number;
+  onPointerDown: (e: ReactPointerEvent) => void;
+  onStep: (step: number) => void;
+}) {
+  const inward = props.which === "start" ? 1 : -1;
+  const x = props.edgeX + inward; // inside the bar's own clip
+  const top = PLAYHEAD_Y_OFFSET + 4;
+  const bottom = PLAYHEAD_Y_OFFSET + PLAYHEAD_HEIGHT - 4;
+  const middle = (top + bottom) / 2;
+  return (
+    <g>
+      <path
+        d={`M ${x + inward * 6} ${top} H ${x} V ${bottom} H ${x + inward * 6}`}
+        stroke="var(--accent)"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <rect x={props.which === "start" ? x : x - 6} y={middle - 12} width={6} height={24} rx={3} fill="var(--accent)" />
+      <rect
+        x={props.which === "start" ? x - 1 : x - 15}
+        y={top - 4}
+        width={16}
+        height={bottom - top + 8}
+        fill="transparent"
+        tabIndex={0}
+        role="slider"
+        aria-label={props.label}
+        aria-valuetext={props.valueText}
+        aria-valuemin={1}
+        aria-valuemax={props.max}
+        aria-valuenow={props.value}
+        style={{ cursor: "ew-resize", touchAction: "none" }}
+        onPointerDown={props.onPointerDown}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          props.onStep(e.key === "ArrowRight" ? 1 : -1);
+        }}
+      />
+    </g>
+  );
+}
+
 export default function TabRenderer({
   tab,
   ref,
   onSeek,
   playing = false,
+  loop = null,
+  onLoopChange,
 }: {
   tab: Tab;
   ref?: Ref<TabRendererHandle>;
+  /** The practice loop's notes (inclusive), tinted behind the notation. */
+  loop?: LoopSpan | null;
+  /** With this, the loop gets a draggable handle at each end. */
+  onLoopChange?: (loop: LoopSpan) => void;
   // Fires on a committed seek — a rail click/drag/keyboard-Enter, or a click
   // on the notation itself outside any technique's own hit area (see the
   // per-beat "notation seek-through" rect below). Optional: the blurred
@@ -611,6 +713,47 @@ export default function TabRenderer({
   // bar under the pointer's X or, if the pointer is past either end of the
   // row, wrap to the adjacent beat in chronological (bar/beat) order — not
   // just clamp at that row's own edge.
+  // The loop, first note first, and every beat in playing order (for the
+  // handles' keyboard steps and aria values).
+  const orderedLoop = loop && (compareBeats(loop.start, loop.end) <= 0 ? loop : { start: loop.end, end: loop.start });
+  const flatBeats: BeatLocation[] = bars.flatMap((bar, barIdx) => bar.map((_, colIdx) => ({ barIdx, colIdx })));
+  const flatIndex = (at: BeatLocation) => flatBeats.findIndex((b) => b.barIdx === at.barIdx && b.colIdx === at.colIdx);
+
+  /** Moves one end of the loop, never past the other (they can meet: a one-note loop). */
+  function moveLoopEdge(which: "start" | "end", to: BeatLocation) {
+    if (!orderedLoop || !onLoopChange) return;
+    if (which === "start") onLoopChange({ start: compareBeats(to, orderedLoop.end) > 0 ? orderedLoop.end : to, end: orderedLoop.end });
+    else onLoopChange({ start: orderedLoop.start, end: compareBeats(to, orderedLoop.start) < 0 ? orderedLoop.start : to });
+  }
+
+  // A loop handle's drag. Listened for on the window, not the handle: as the
+  // handle crosses into another bar it's redrawn inside that bar's <svg>, a
+  // new element, and a capture held by the old one would let go mid-drag
+  // (the faster the drag, the sooner). The note under the pointer comes from
+  // the bar <svg>s, which carry their bar and beat count; between lines or
+  // past an edge, the nearest bar (rows first) still gives an answer.
+  function handleLoopDragStart(e: ReactPointerEvent, which: "start" | "end") {
+    e.stopPropagation();
+    e.preventDefault(); // no text selection or native drag while the handle moves
+    const container = (e.currentTarget as SVGElement).ownerSVGElement?.parentElement;
+    if (!container) return;
+    const pointerId = e.pointerId;
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerId !== pointerId) return;
+      const at = nearestNoteIn(container, event.clientX, event.clientY);
+      if (at) moveLoopEdge(which, at);
+    };
+    const onEnd = (event: PointerEvent) => {
+      if (event.pointerId !== pointerId) return;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  }
+
   function nearestBeatAtPoint(clientX: number, clientY: number): { barIdx: number; colIdx: number; fraction: number } | null {
     const entries = Array.from(svgRefs.current.entries())
       .sort((a, b) => a[0] - b[0])
@@ -979,11 +1122,17 @@ export default function TabRenderer({
         // character: those render inconsistently across platforms/fonts,
         // exactly what this app already avoids elsewhere (drawn icons,
         // never emoji or glyphs).
-        function renderBendArrow(colIdx: number, x: number, notes: TabNote[], direction: "up" | "down") {
+        function renderBendArrow(colIdx: number, noteX: number, notes: TabNote[], beatNotes: TabNote[], direction: "up" | "down") {
           if (notes.length === 0) return null;
-          const edgeY =
-            Math.max(...notes.map((n) => topOffset + (5 - n.string) * STRING_GAP)) - CUTOUT_R - 2;
+          const lowestBentY = Math.max(...notes.map((n) => topOffset + (5 - n.string) * STRING_GAP));
+          const edgeY = lowestBentY - CUTOUT_R - 2;
           const representativeNote = withTechniques(notes[0], (s) => s === "b");
+          // A note above the lowest bent one that isn't bent itself: the
+          // centre shaft would run through it, so the arrow goes beside.
+          const beside = beatNotes.some((n) => !notes.includes(n) && topOffset + (5 - n.string) * STRING_GAP < lowestBentY);
+          const x = beside ? noteX + BEND_SIDE_OFFSET : noteX;
+          // The label stays inside this bar's own <svg>, which clips at its right edge.
+          const labelX = Math.min(x, width - 12);
 
           const shaftTopY = direction === "up" ? BEND_ARROWHEAD_BASE_Y : BEND_ARROWHEAD_TIP_Y;
           const arrowheadTipY = direction === "up" ? BEND_ARROWHEAD_TIP_Y : edgeY;
@@ -1019,6 +1168,14 @@ export default function TabRenderer({
                   strokeWidth={1.5}
                   fill="none"
                 />
+              ) : beside && direction === "up" ? (
+                // Leaves the bent digit's right side, turns up beside the column.
+                <path
+                  d={`M ${noteX + 7} ${lowestBentY - 1} Q ${x} ${lowestBentY - 1} ${x} ${lowestBentY - 9} L ${x} ${shaftTopY}`}
+                  stroke="var(--accent)"
+                  strokeWidth={1.5}
+                  fill="none"
+                />
               ) : (
                 <line x1={x} y1={shaftTopY} x2={x} y2={shaftBottomY} stroke="var(--accent)" strokeWidth={1.5} />
               )}
@@ -1027,12 +1184,79 @@ export default function TabRenderer({
                 fill="var(--accent)"
               />
               {direction === "up" && (
-                <text x={x} y={BEND_LABEL_Y} textAnchor="middle" fontSize={9} fill="var(--accent)">
+                <text x={labelX} y={BEND_LABEL_Y} textAnchor="middle" fontSize={9} fill="var(--accent)">
                   {bendGroupLabel(notes.map((n) => n.bendAmount!))}
                 </text>
               )}
             </g>
           );
+        }
+
+        // This bar's share of the loop: which of its columns, and whether the
+        // loop's first or last note is here (where its handles go).
+        const loopSpan =
+          orderedLoop && barIdx >= orderedLoop.start.barIdx && barIdx <= orderedLoop.end.barIdx
+            ? {
+                from: barIdx === orderedLoop.start.barIdx ? orderedLoop.start.colIdx : 0,
+                to: barIdx === orderedLoop.end.barIdx ? orderedLoop.end.colIdx : bar.length - 1,
+                startsHere: barIdx === orderedLoop.start.barIdx,
+                endsHere: barIdx === orderedLoop.end.barIdx,
+              }
+            : null;
+
+        // "P.M. - - - -┐" over each run of palm-muted beats in this bar (see
+        // PM_LABEL_WIDTH). Drawn after the beats so it stays hoverable over
+        // their seek rects. Per bar: a run that carries on into the next bar
+        // starts again there with its own "P.M.".
+        function palmMuteMarks() {
+          const muted = bar.map((beat) => beat.notes.some((n) => n.techniques.includes("PM")));
+          const labelled = bar.map((beat) => beat.notes.some((n) => harmonicNoteLabel(n) != null));
+          const marks: ReactNode[] = [];
+          let col = 0;
+          while (col < bar.length) {
+            if (!muted[col]) {
+              col++;
+              continue;
+            }
+            let end = col;
+            while (end + 1 < bar.length && muted[end + 1]) end++;
+            const labelCol = [...Array(end - col + 1).keys()].map((i) => col + i).find((c) => !labelled[c]);
+            if (labelCol !== undefined) {
+              const labelX = labelCol * COL_W + 3;
+              const note = bar[labelCol].notes.find((n) => n.techniques.includes("PM"))!;
+              marks.push(
+                <text
+                  key={`${barIdx}-${col}-pm`}
+                  x={labelX}
+                  y={HARMONIC_LABEL_Y}
+                  fontSize={9}
+                  fill="var(--accent)"
+                  {...popupTrigger(withTechniques(note, (s) => s === "PM"), `${barIdx}-${col}-pm`)}
+                >
+                  P.M.
+                </text>,
+              );
+              // Dashes per column, skipping any column a harmonic label holds.
+              for (let c = labelCol; c <= end; c++) {
+                if (labelled[c]) continue;
+                const from = c === labelCol ? labelX + PM_LABEL_WIDTH + 2 : c * COL_W;
+                const to = c === end ? (c + 1) * COL_W - 3 : (c + 1) * COL_W;
+                if (to - from > 3) {
+                  marks.push(
+                    <line key={`${barIdx}-${c}-pm-dash`} x1={from} x2={to} y1={HARMONIC_LABEL_Y - 3} y2={HARMONIC_LABEL_Y - 3} stroke="var(--accent)" strokeWidth={1} strokeDasharray="3 2" />,
+                  );
+                }
+              }
+              if (end > labelCol && !labelled[end]) {
+                const tickX = (end + 1) * COL_W - 3;
+                marks.push(
+                  <line key={`${barIdx}-${end}-pm-end`} x1={tickX} x2={tickX} y1={HARMONIC_LABEL_Y - 3} y2={HARMONIC_LABEL_Y + 1} stroke="var(--accent)" strokeWidth={1} />,
+                );
+              }
+            }
+            col = end + 1;
+          }
+          return marks;
         }
 
         return (
@@ -1042,11 +1266,25 @@ export default function TabRenderer({
               if (el) svgRefs.current.set(barIdx, el);
               else svgRefs.current.delete(barIdx);
             }}
+            data-bar={barIdx}
+            data-beats={bar.length}
             viewBox={`0 0 ${width} ${height}`}
             width={width}
             height={height}
             className="text-foreground"
           >
+            {/* The practice loop: a soft accent band over exactly the looped
+                notes' columns. Across flush bars it reads as one band. */}
+            {loopSpan && (
+              <rect
+                x={loopSpan.from * COL_W}
+                y={PLAYHEAD_Y_OFFSET}
+                width={(loopSpan.to - loopSpan.from + 1) * COL_W}
+                height={PLAYHEAD_HEIGHT}
+                fill="var(--accent)"
+                fillOpacity={0.08}
+              />
+            )}
             {[0, 1, 2, 3, 4, 5].map((string) => (
               <line
                 key={string}
@@ -1119,6 +1357,29 @@ export default function TabRenderer({
                 </g>
               ) : null;
 
+              // A strummed chord: a thin, faint arrow just left of the
+              // column, spanning its notes and pointing the way the hand
+              // moves: down for a downstroke, as strumming charts draw it.
+              // Left of the notes and in muted ink, never the accent, so it
+              // can't be read as a bend arrow.
+              const strumMark = beat.strum
+                ? (() => {
+                    const ys = beat.notes.map((n) => topOffset + (5 - n.string) * STRING_GAP);
+                    const top = Math.min(...ys) - 5;
+                    const bottom = Math.max(...ys) + 5;
+                    const ax = x - STRUM_ARROW_X;
+                    const tip = beat.strum === "down" ? bottom : top;
+                    const back = beat.strum === "down" ? -3 : 3;
+                    return (
+                      <g key={`${barIdx}-${colIdx}-strum`} stroke="var(--muted)" strokeWidth={1} fill="none" opacity={0.7}>
+                        <title>{t(beat.strum === "down" ? "tab.strumDown" : "tab.strumUp")}</title>
+                        <line x1={ax} y1={top} x2={ax} y2={bottom} />
+                        <polyline points={`${ax - 2.5},${tip + back} ${ax},${tip} ${ax + 2.5},${tip + back}`} />
+                      </g>
+                    );
+                  })()
+                : null;
+
               // One label per beat, not per note — same "shared, not
               // per-note" reasoning as the bend arrow and vibrato mark
               // above. A chord with two different harmonic types stacked on
@@ -1177,6 +1438,15 @@ export default function TabRenderer({
               const noteEls = beat.notes.map((note) => {
                 const y = topOffset + (5 - note.string) * STRING_GAP;
                 const connecting = note.techniques.find((tech) => CONNECTING_TECHNIQUES.includes(tech));
+                // A slide down reads "\", not "/": compared with the last note
+                // on this string earlier in the bar (both sources store one "/").
+                const previousOnString = bar
+                  .slice(0, colIdx)
+                  .findLast((b) => b.notes.some((n) => n.string === note.string))
+                  ?.notes.find((n) => n.string === note.string);
+                const slidesDown =
+                  connecting === "/" && note.fret !== null && previousOnString?.fret != null && note.fret < previousOnString.fret;
+                const connectorLabel = connecting && (slidesDown ? "\\" : CONNECTOR_LABEL[connecting]);
                 // Parenthesized, not a plain digit: a Hold note isn't a
                 // fresh pick, it's purely continuing whatever bend the
                 // previous note left off at (see TabNote.bendHold) — same
@@ -1197,7 +1467,7 @@ export default function TabRenderer({
                 // not just `label` alone, since the connector is what makes
                 // "h10" three characters instead of two. See
                 // CUTOUT_CHAR_WIDTH's own comment for the sizing approach.
-                const displayText = connecting ? CONNECTOR_LABEL[connecting] + label : label;
+                const displayText = connectorLabel ? connectorLabel + label : label;
                 const cutoutWidth = Math.min(displayText.length * CUTOUT_CHAR_WIDTH, CUTOUT_MAX_WIDTH);
                 // Asymmetric, not just wider — the digit's own text still
                 // grows equally in both directions from center, but the
@@ -1245,6 +1515,21 @@ export default function TabRenderer({
                         />
                       </g>
                     )}
+                    {note.techniques.includes("T") && (
+                      // Tapping: a small "T" just above the digit, between this
+                      // string and the next. Opens tapping alone.
+                      <text
+                        x={x}
+                        y={y - 9}
+                        textAnchor="middle"
+                        fontSize={8}
+                        fontWeight={600}
+                        fill="var(--accent)"
+                        {...popupTrigger(withTechniques(note, (s) => s === "T"), `${barIdx}-${colIdx}-${note.string}-tap`)}
+                      >
+                        T
+                      </text>
+                    )}
                     {harmonicLabel && (
                       <polygon
                         points={`${x - 10},${y - 4} ${x - 7},${y} ${x - 10},${y + 4} ${x - 13},${y}`}
@@ -1260,7 +1545,7 @@ export default function TabRenderer({
                       {...(interactive ? popupTrigger(digitPopupNote(note), `${barIdx}-${colIdx}-${note.string}`) : {})}
                     >
                       {/* Touches the fret number directly, same size, same as the plain-text source ("5h7", "/12") — no gap, no size mismatch. */}
-                      {connecting && <tspan>{CONNECTOR_LABEL[connecting]}</tspan>}
+                      {connectorLabel && <tspan>{connectorLabel}</tspan>}
                       {label}
                     </text>
                   </g>
@@ -1268,7 +1553,7 @@ export default function TabRenderer({
               });
 
               if (risingNotes.length === 0 && releasingNotes.length === 0) {
-                return [seekThroughRect, vibratoMark, harmonicMark, ...noteEls];
+                return [seekThroughRect, vibratoMark, harmonicMark, strumMark, ...noteEls];
               }
 
               // Arrows FIRST, notes after — SVG paints in DOM order, and a
@@ -1286,11 +1571,33 @@ export default function TabRenderer({
                 seekThroughRect,
                 vibratoMark,
                 harmonicMark,
-                renderBendArrow(colIdx, x, risingNotes, "up"),
-                renderBendArrow(colIdx, x, releasingNotes, "down"),
+                strumMark,
+                renderBendArrow(colIdx, x, risingNotes, beat.notes, "up"),
+                renderBendArrow(colIdx, x, releasingNotes, beat.notes, "down"),
                 ...noteEls,
               ];
             })}
+
+            {palmMuteMarks()}
+
+            {onLoopChange &&
+              (["start", "end"] as const).map((which) => {
+                if (which === "start" ? !loopSpan?.startsHere : !loopSpan?.endsHere) return null;
+                const at = which === "start" ? orderedLoop!.start : orderedLoop!.end;
+                return (
+                  <LoopHandle
+                    key={`loop-${which}`}
+                    which={which}
+                    edgeX={which === "start" ? loopSpan!.from * COL_W : (loopSpan!.to + 1) * COL_W}
+                    label={t(which === "start" ? "practice.loopStart" : "practice.loopEnd")}
+                    valueText={t("practice.loopPosition", { bar: String(at.barIdx + 1), note: String(at.colIdx + 1) })}
+                    value={flatIndex(at) + 1}
+                    max={flatBeats.length}
+                    onPointerDown={(e) => handleLoopDragStart(e, which)}
+                    onStep={(step) => moveLoopEdge(which, flatBeats[Math.min(flatBeats.length - 1, Math.max(0, flatIndex(at) + step))])}
+                  />
+                );
+              })}
 
             {/* Seek rail — dedicated, always-safe territory below the
                 staff (see SEEK_RAIL_BAND's own comment for why below, not

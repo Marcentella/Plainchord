@@ -35,6 +35,9 @@ function subscribe(onChange: () => void) {
  * snapshot, since the server can't see localStorage or the browser's
  * language); a Latin reader's names swap right after hydration.
  */
+/** The active notation, read once outside render (e.g. in an effect). */
+export const currentNotation = read;
+
 export function useNotation(): Notation {
   return useSyncExternalStore(subscribe, read, () => "american");
 }

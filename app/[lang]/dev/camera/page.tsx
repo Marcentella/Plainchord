@@ -6,15 +6,21 @@
 // lib/useFingerCamera.ts, shared with the real check in /acordes
 // (components/CameraCheckModal.tsx); this page adds what's only for
 // measuring: fps/inference/neck stats, the press-point slider, raw readings
-// with their "c5 t3" captions, and the camera's own exposure controls.
-// Nothing is recorded, uploaded or saved.
+// with their "c5 t3" captions, the camera's own exposure controls, and the
+// lock experiments (a wider lock area, the covered-spot rescue) on a chosen
+// chord. Nothing is recorded, uploaded or saved.
 
+import { useEffect, useRef, useState } from "react";
 import { ArrowCounterClockwiseIcon, CameraIcon, CameraSlashIcon, CircleNotchIcon, CrosshairIcon } from "@phosphor-icons/react";
 import CalibrationGuide from "@/components/CalibrationGuide";
 import { CalibrationLoupe } from "@/components/CalibrationLoupe";
 import { CALIBRATION_FRETS, type CalibrationError, type CalibrationFret } from "@/lib/fretMapping";
-import type { CameraControlName } from "@/lib/handTracking";
+import { HAND_CONFIDENCE, type CameraControlName } from "@/lib/handTracking";
+import { allChords, findChord, type Chord } from "@/lib/chords";
+import type { LockVia } from "@/lib/chordFingerCheck";
+import { COVERED_BELOW } from "@/lib/neckCover";
 import { useFingerCamera } from "@/lib/useFingerCamera";
+import { FINGERTIP_FILTER } from "@/lib/oneEuroFilter";
 
 const FINGER_NAMES = ["Índice", "Medio", "Anular", "Meñique"];
 
@@ -36,6 +42,8 @@ const CALIBRATION_ERRORS: Record<CalibrationError, string> = {
     "Las proporciones no calzan con un mástil: revisa que los dos primeros clics sean la cejuela y los dos últimos el traste elegido.",
 };
 
+const VIA_LABELS: Record<LockVia, string> = { exact: "exacto", rescue: "rescate" };
+
 const CONTROL_LABELS: Record<CameraControlName, string> = {
   exposureTime: "Tiempo de exposición",
   exposureCompensation: "Compensación de exposición",
@@ -46,7 +54,23 @@ const CONTROL_LABELS: Record<CameraControlName, string> = {
 export default function DevCamera() {
   // The element refs pulled out first: React's lint treats an object holding
   // refs as a ref, and would flag every other field read during render.
-  const { videoRef, canvasRef, ...cam } = useFingerCamera({ caption: (r) => (r ? `c${6 - r.string} t${r.fret}` : undefined) });
+  const [chordName, setChordName] = useState("");
+  const [wide, setWide] = useState(false);
+  const [minCutoff, setMinCutoff] = useState(FINGERTIP_FILTER.minCutoff);
+  const [beta, setBeta] = useState(FINGERTIP_FILTER.beta);
+  const [confidence, setConfidence] = useState(HAND_CONFIDENCE);
+  // Read every frame by the camera loop, so kept in refs too.
+  const chordRef = useRef<Chord | undefined>(undefined);
+  const wideRef = useRef(false);
+  useEffect(() => {
+    chordRef.current = findChord(chordName);
+    wideRef.current = wide;
+  });
+  const { videoRef, canvasRef, ...cam } = useFingerCamera({
+    caption: (r) => (r ? `c${6 - r.string} t${r.fret}` : undefined),
+    target: () => chordRef.current,
+    experiments: () => ({ wide: wideRef.current, rescue: true }),
+  });
   const mirror = cam.mirrored ? "scale-x-[-1]" : "";
 
   return (
@@ -69,7 +93,7 @@ export default function DevCamera() {
           </button>
         ) : (
           <button
-            onClick={cam.start}
+            onClick={() => cam.start()}
             className="inline-flex items-center gap-2 rounded border border-line px-3 py-1.5 transition hover-fine:border-accent"
           >
             <CameraIcon size={18} aria-hidden /> Abrir cámara
@@ -179,6 +203,95 @@ export default function DevCamera() {
           </span>
         </label>
       )}
+      {cam.status === "running" && (
+        <section className="flex flex-col gap-2 text-sm">
+          <h2 className="font-medium">Mano (pruebas)</h2>
+          <label className="grid grid-cols-[14rem_12rem_1fr] items-center gap-3">
+            <span>Suavizado quieto (corte mínimo)</span>
+            <input
+              type="range"
+              min={0.1}
+              max={2}
+              step={0.05}
+              value={minCutoff}
+              onChange={(e) => {
+                setMinCutoff(Number(e.target.value));
+                cam.tuneFilter({ minCutoff: Number(e.target.value) });
+              }}
+              className="accent-accent"
+            />
+            <span className="tabular-nums text-muted">
+              {minCutoff.toFixed(2)} Hz (menos = más quieto, más retraso; por defecto {FINGERTIP_FILTER.minCutoff})
+            </span>
+          </label>
+          <label className="grid grid-cols-[14rem_12rem_1fr] items-center gap-3">
+            <span>Respuesta al moverse (beta)</span>
+            <input
+              type="range"
+              min={0}
+              max={0.1}
+              step={0.005}
+              value={beta}
+              onChange={(e) => {
+                setBeta(Number(e.target.value));
+                cam.tuneFilter({ beta: Number(e.target.value) });
+              }}
+              className="accent-accent"
+            />
+            <span className="tabular-nums text-muted">
+              {beta.toFixed(3)} (más = sigue antes los movimientos rápidos; por defecto {FINGERTIP_FILTER.beta})
+            </span>
+          </label>
+          <label className="grid grid-cols-[14rem_12rem_1fr] items-center gap-3">
+            <span>Confianza mínima de mano</span>
+            <input
+              type="range"
+              min={0.3}
+              max={0.95}
+              step={0.05}
+              value={confidence}
+              onChange={(e) => {
+                setConfidence(Number(e.target.value));
+                cam.setHandConfidence(Number(e.target.value));
+              }}
+              className="accent-accent"
+            />
+            <span className="tabular-nums text-muted">
+              {confidence.toFixed(2)} (más = descarta manos dudosas, como el antebrazo; por defecto {HAND_CONFIDENCE})
+            </span>
+          </label>
+        </section>
+      )}
+      {cam.calibrated && (
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <label className="flex items-center gap-2">
+            Acorde
+            <select
+              value={chordName}
+              onChange={(e) => setChordName(e.target.value)}
+              className="rounded-md border border-line bg-background px-2 py-1"
+            >
+              <option value="">Ninguno</option>
+              {allChords.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={wide} onChange={(e) => setWide(e.target.checked)} className="accent-accent" />
+            Área de bloqueo amplia
+          </label>
+          <span className="text-muted">
+            {!chordName
+              ? "Elige un acorde para ver los destinos y bloqueos."
+              : cam.coverScores
+                ? `Rescate activo: un punto con parecido < ${COVERED_BELOW} al mástil vacío cuenta como tapado.`
+                : "Rescate sin foto del mástil vacío: pulsa «Medir trastes» con la mano fuera del mástil."}
+          </span>
+        </div>
+      )}
       {cam.calibrated && (
         <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4 tabular-nums">
           {cam.readings.map((r, i) => (
@@ -187,6 +300,13 @@ export default function DevCamera() {
                 {i + 1} {FINGER_NAMES[i]}:
               </span>{" "}
               {r ? `cuerda ${6 - r.string}, traste ${r.fret}` : "—"}
+              {chordName && (
+                <span className="block text-muted">
+                  {cam.locked[i] ? `bloqueado (${cam.lockVia[i] ? VIA_LABELS[cam.lockVia[i]!] : "—"})` : "sin bloquear"}
+                  {cam.coverScores?.[i] != null &&
+                    ` · parecido ${cam.coverScores[i]!.toFixed(2)}${cam.coverScores[i]! < COVERED_BELOW ? " (tapado)" : ""}`}
+                </span>
+              )}
             </li>
           ))}
         </ul>

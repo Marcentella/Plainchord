@@ -245,6 +245,11 @@ function buildNote(
   return { note, bendEnd };
 }
 
+/** A strum's spread from first string to last, in MIDI ticks (960 per
+ *  quarter): a sixteenth of a quarter, a quick hand. Guitar Pro's own stroke
+ *  speeds run 30-480. */
+const BRUSH_TICKS = 60;
+
 export function tabToScore(tab: Tab, options: TabToScoreOptions = {}): model.Score {
   const settings = createPlaybackSettings();
   const score = new model.Score();
@@ -312,6 +317,10 @@ export function tabToScore(tab: Tab, options: TabToScoreOptions = {}): model.Sco
       beat.dots = rhythm.dots;
       beat.tupletNumerator = rhythm.tupletNumerator;
       beat.tupletDenominator = rhythm.tupletDenominator;
+      if (tabBeat.strum) {
+        beat.brushType = tabBeat.strum === "down" ? model.BrushType.BrushDown : model.BrushType.BrushUp;
+        beat.brushDuration = BRUSH_TICKS;
+      }
       voice.addBeat(beat);
       tabBeatOf.set(beat, tabBeat);
 

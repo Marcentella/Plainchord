@@ -27,11 +27,36 @@ export type TrackedHand = {
 };
 export type HandFrame = { hands: TrackedHand[]; inferenceMs: number };
 
+/** Another hand needs this many more fingertips over the neck to take over from the one being read. */
+export const SWITCH_MARGIN = 2;
+
+/**
+ * The fretting hand: of the hands with fingertips over the neck, the one
+ * already being read (the nearest to its wrist last frame) unless another has
+ * clearly more over the neck. Taking whichever had most each frame let a
+ * forearm, flickering in as a "hand" over the neck, steal the reading for a
+ * moment (live test, 2026-11-25). Without a previous wrist: the one with most.
+ */
+export function pickFrettingHand<H extends { landmarks: { x: number; y: number }[] }>(
+  hands: { hand: H; onNeck: number }[],
+  lastWrist: { x: number; y: number } | null,
+): H | null {
+  const candidates = hands.filter((c) => c.onNeck > 0);
+  if (candidates.length === 0) return null;
+  const most = candidates.reduce((a, b) => (b.onNeck > a.onNeck ? b : a));
+  if (!lastWrist) return most.hand;
+  const away = (c: (typeof candidates)[number]) => Math.hypot(c.hand.landmarks[0].x - lastWrist.x, c.hand.landmarks[0].y - lastWrist.y);
+  const same = candidates.reduce((a, b) => (away(b) < away(a) ? b : a));
+  return most.onNeck - same.onNeck >= SWITCH_MARGIN ? most.hand : same.hand;
+}
+
 export type HandTracker = {
   delegate: "GPU" | "CPU";
   /** Pairs of landmark indices to draw as bones. */
   connections: [number, number][];
   detect: (video: HTMLVideoElement, timestampMs: number) => HandFrame;
+  /** MediaPipe's detection, presence and tracking thresholds together (HAND_CONFIDENCE at start): higher drops doubtful hands, like a forearm. */
+  setConfidence: (value: number) => Promise<void>;
   close: () => void;
 };
 
@@ -59,6 +84,14 @@ async function fetchModel(onProgress: (fraction: number) => void): Promise<Uint8
   return model;
 }
 
+/**
+ * MediaPipe's detection, presence and tracking thresholds (its own default).
+ * 0.7 kept a forearm from being taken for a hand, but was slow to pick up a
+ * real one against a skin-coloured background (/dev/camera, 2026-11-25), and
+ * dim light lowers a real hand's score the same way: back to 0.5.
+ */
+export const HAND_CONFIDENCE = 0.5;
+
 export async function createHandTracker(onProgress: (fraction: number) => void = () => {}): Promise<HandTracker> {
   const [{ FilesetResolver, HandLandmarker }, model] = await Promise.all([
     import("@mediapipe/tasks-vision"),
@@ -72,6 +105,9 @@ export async function createHandTracker(onProgress: (fraction: number) => void =
       // Both hands: the picking hand gets detected too, and Step 2 keeps
       // whichever one sits on the calibrated neck.
       numHands: 2,
+      minHandDetectionConfidence: HAND_CONFIDENCE,
+      minHandPresenceConfidence: HAND_CONFIDENCE,
+      minTrackingConfidence: HAND_CONFIDENCE,
     });
 
   // GPU (WebGL) is several times faster; some machines (no WebGL2, blocked
@@ -100,6 +136,8 @@ export async function createHandTracker(onProgress: (fraction: number) => void =
         })),
       };
     },
+    setConfidence: (value) =>
+      landmarker.setOptions({ minHandDetectionConfidence: value, minHandPresenceConfidence: value, minTrackingConfidence: value }),
     close: () => landmarker.close(),
   };
 }
@@ -138,9 +176,27 @@ export async function openCamera(): Promise<Camera> {
  * stands in, with a check that the video time moved. Inference is
  * synchronous, so a slow frame simply delays the next callback: frames are
  * dropped, never queued.
+ *
+ * A paused recording (/acordes?demo) delivers no new frames at all, yet the
+ * calibration clicks, the grid and the magnifier still have to be drawn on
+ * it, so while the video is paused the still frame is run again a few times
+ * a second.
  */
+const PAUSED_FRAME_MS = 100;
+
 export function startFrameLoop(video: HTMLVideoElement, onFrame: (timestampMs: number) => void): () => void {
   let stopped = false;
+  let lastPaused = -Infinity;
+  let idle = 0;
+  const idleTick = (now: number) => {
+    if (stopped) return;
+    if (video.paused && now - lastPaused >= PAUSED_FRAME_MS) {
+      lastPaused = now;
+      onFrame(now);
+    }
+    idle = requestAnimationFrame(idleTick);
+  };
+  idle = requestAnimationFrame(idleTick);
   // Checked on the prototype, not `video`: TypeScript's DOM types assume
   // every browser has it and would treat the fallback below as unreachable.
   if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) {
@@ -154,6 +210,7 @@ export function startFrameLoop(video: HTMLVideoElement, onFrame: (timestampMs: n
     return () => {
       stopped = true;
       video.cancelVideoFrameCallback(handle);
+      cancelAnimationFrame(idle);
     };
   }
   let handle = 0;
@@ -170,6 +227,7 @@ export function startFrameLoop(video: HTMLVideoElement, onFrame: (timestampMs: n
   return () => {
     stopped = true;
     cancelAnimationFrame(handle);
+    cancelAnimationFrame(idle);
   };
 }
 

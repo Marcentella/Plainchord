@@ -124,16 +124,25 @@ export function refinedUV(originX: number, x: number, y: number): Vec2 {
  * answers, since single ones jitter.
  */
 const OFFSET_SMOOTHING = 0.5;
+/**
+ * The largest correction taken: 1.5 string spacings across (the refiner is
+ * there to move a tip by about a string) and one fret space along. A bigger
+ * answer is a miss (a neighbouring finger, a shadow) that sent a dot off the
+ * hand (live test, 2026-11-25): it's ignored and the previous offset kept.
+ */
+const MAX_ACROSS = 1.5 / 5;
+const FRET_SPACE = 1 - 2 ** (-1 / 12); // of the remaining length at any u
 export class TipOffsets {
   private offsets: (Vec2 | null)[] = [null, null, null, null];
 
-  /** `model`: the hand model's tip when the refiner was asked; `refined`: its answer (null = nothing to refine). */
+  /** `model`: the tip the offset is added to (the smoothed one), as it was when the refiner was asked; `refined`: its answer (null = nothing to refine). */
   update(finger: number, model: Vec2, refined: Vec2 | null) {
     if (!refined) {
       this.offsets[finger] = null;
       return;
     }
     const now = { x: refined.x - model.x, y: refined.y - model.y };
+    if (Math.abs(now.y) > MAX_ACROSS || Math.abs(now.x) > FRET_SPACE * (1 - model.x)) return;
     const before = this.offsets[finger];
     this.offsets[finger] = before
       ? { x: before.x + (now.x - before.x) * OFFSET_SMOOTHING, y: before.y + (now.y - before.y) * OFFSET_SMOOTHING }

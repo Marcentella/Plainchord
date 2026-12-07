@@ -40,6 +40,8 @@ type InMessage =
   | { type: "pause" }
   | { type: "stop" }
   | { type: "seek"; timeMs: number }
+  /** Repeat this stretch (ms of the song) until cleared with null. */
+  | { type: "setLoop"; range: { startMs: number; endMs: number } | null }
   | { type: "setVibrato"; vibrato: Partial<VibratoSettings> }
   | { type: "setProgram"; program: number };
 
@@ -126,6 +128,25 @@ const settings = new Settings();
 let player: synth.AlphaSynth | null = null;
 let output: WorkletBridgeOutput | null = null;
 let score: model.Score | null = null;
+// The loaded tab's single tempo, and the loop to re-apply after a reload.
+let loadedBpm = 120;
+let loop: { startMs: number; endMs: number } | null = null;
+
+/**
+ * alphaSynth repeats a tick range seamlessly (no gap, no buffered audio from
+ * past the end). A tab plays at one tempo, so ms convert to ticks directly
+ * (960 per quarter, alphaTab's MIDI resolution).
+ */
+function applyLoop(): void {
+  if (!player) return;
+  const ticks = (ms: number) => Math.round((ms / 1000) * (loadedBpm / 60) * 960);
+  // Setting a range also jumps to its start; dragging a loop handle while
+  // playing must not restart the pass, so a position still inside stays.
+  const position = player.timePosition;
+  player.playbackRange = loop ? { startTick: ticks(loop.startMs), endTick: ticks(loop.endMs) } : null;
+  player.isLooping = loop !== null;
+  if (loop && position >= loop.startMs && position < loop.endMs) player.timePosition = position;
+}
 
 function post(message: OutMessage): void {
   self.postMessage(message);
@@ -223,7 +244,11 @@ async function init(message: Extract<InMessage, { type: "init" }>): Promise<void
     post({ type: "positionChanged", currentTime: e.currentTime, endTime: e.endTime });
   });
   player.stateChanged.on((e) => post({ type: "stateChanged", playing: e.state === synth.PlayerState.Playing }));
-  player.finished.on(() => post({ type: "finished" }));
+  // alphaSynth also fires `finished` every time a loop wraps back to its
+  // start; passing that on made the page stop after one pass.
+  player.finished.on(() => {
+    if (!player?.isLooping) post({ type: "finished" });
+  });
   player.soundFontLoadFailed.on((e) => post({ type: "error", message: e.message }));
   player.midiLoadFailed.on((e) => post({ type: "error", message: e.message }));
   player.readyForPlayback.on(() => post({ type: "ready" }));
@@ -257,7 +282,9 @@ self.onmessage = (event: MessageEvent<InMessage>) => {
     case "loadTab":
       try {
         score = tabToScore(message.tab, { tempo: message.bpm });
+        loadedBpm = message.bpm;
         regenerateMidi(createPlaybackSettings());
+        applyLoop();
       } catch (error) {
         post({ type: "error", message: error instanceof Error ? error.message : String(error) });
       }
@@ -274,6 +301,10 @@ self.onmessage = (event: MessageEvent<InMessage>) => {
       break;
     case "seek":
       if (player) player.timePosition = message.timeMs;
+      break;
+    case "setLoop":
+      loop = message.range;
+      applyLoop();
       break;
     case "setVibrato":
       Object.assign(settings.player.vibrato, message.vibrato);

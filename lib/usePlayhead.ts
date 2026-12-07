@@ -3,8 +3,23 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Tab } from "./tab";
 import { groupIntoBars } from "./groupIntoBars";
-import { buildTimeline, locateAtElapsedWithFraction, startSecondsFor, type BeatLocation } from "./playhead";
+import { buildTimeline, locateAtElapsedWithFraction, loopSeconds, startSecondsFor, type BeatLocation, type LoopSpan } from "./playhead";
 import { useAudioPlayback } from "./useAudioPlayback";
+import { scheduleClick, startMetronome } from "./metronome";
+
+/** The practice toolbox's settings (components/PracticeToolbox.tsx). */
+export type PracticeOptions = {
+  /** Notes to repeat, start through end inclusive; null plays through. */
+  loop: LoopSpan | null;
+  /** One bar of clicks before playback starts. */
+  countIn: boolean;
+  /** A click on every beat while playing, in time with what's heard. */
+  click: boolean;
+};
+
+const NO_PRACTICE: PracticeOptions = { loop: null, countIn: false, click: false };
+/** Head start before the first count-in click, so it never lands in the past. */
+const COUNT_IN_LEAD = 0.1;
 
 export type PlayheadTarget = {
   // animate: true only for an explicit seek() — a genuine, non-continuous
@@ -36,7 +51,12 @@ export type PlayheadTarget = {
  * fetch failed, AudioContext blocked) — plain performance.now()-diffing, the
  * silent visual tempo guide this hook always was. Callers can't tell which.
  */
-export function usePlayhead(tab: Tab | null, bpm: number | null, targetRef: RefObject<PlayheadTarget | null>) {
+export function usePlayhead(
+  tab: Tab | null,
+  bpm: number | null,
+  targetRef: RefObject<PlayheadTarget | null>,
+  practice: PracticeOptions = NO_PRACTICE,
+) {
   const [isPlaying, setIsPlaying] = useState(false);
   const startedAtRef = useRef<number | null>(null); // performance.now() that maps to elapsed=0
   const pausedElapsedRef = useRef(0); // elapsed seconds banked at last pause/stop
@@ -55,6 +75,19 @@ export function usePlayhead(tab: Tab | null, bpm: number | null, targetRef: RefO
   const timeline = useMemo(() => {
     return tab && bpm ? buildTimeline(groupIntoBars(tab.beats), bpm) : [];
   }, [tab, bpm]);
+
+  // Keyed on the seconds, not the loop object: a handle drag hands over a
+  // new object on every move, but the range only changes at a beat boundary.
+  const looped = practice.loop ? loopSeconds(timeline, practice.loop) : null;
+  const loopKey = looped ? `${looped.start}-${looped.end}` : "";
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const loopRange = useMemo(() => looped, [loopKey]);
+  const loopRef = useRef(loopRange);
+  // Bar starts, for the click's accent on each bar's first beat.
+  const barStarts = useMemo(() => timeline.filter((e) => e.colIdx === 0).map((e) => e.startSeconds), [timeline]);
+  // A count-in in progress: its booked clicks and the timer that starts playback.
+  const countInRef = useRef<{ timer: ReturnType<typeof setTimeout>; clicks: OscillatorNode[] } | null>(null);
+  const metronomeRef = useRef<ReturnType<typeof startMetronome> | null>(null);
 
   // "Adjusting state when a prop changes," React's own documented pattern
   // for this exact case, not a useEffect+setState: a new tab (reimport /
@@ -79,6 +112,7 @@ export function usePlayhead(tab: Tab | null, bpm: number | null, targetRef: RefO
     pausedElapsedRef.current = 0;
     lastLocationRef.current = null;
     playRequestRef.current++;
+    cancelCountIn();
     if (usingAudioRef.current) audio.stop();
     targetRef.current?.setPlayheadPosition(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,9 +128,43 @@ export function usePlayhead(tab: Tab | null, bpm: number | null, targetRef: RefO
     bpmRef.current = bpm;
   }, [bpm]);
 
+  // The synth repeats the loop on its own, but its position arrives ~10
+  // times a second and is extrapolated in between, so a reading can run past
+  // the loop's end before the next report: fold it back. The silent clock
+  // never wraps by itself, so this is also what loops it.
   function elapsedSeconds(): number {
-    return usingAudioRef.current ? audio.getElapsedSeconds() : (performance.now() - startedAtRef.current!) / 1000;
+    const raw = usingAudioRef.current ? audio.getElapsedSeconds() : (performance.now() - startedAtRef.current!) / 1000;
+    const loop = loopRef.current;
+    if (!loop || raw < loop.end) return raw;
+    const wrapped = loop.start + ((raw - loop.end) % (loop.end - loop.start));
+    if (!usingAudioRef.current) startedAtRef.current = performance.now() - wrapped * 1000;
+    return wrapped;
   }
+
+  function cancelCountIn() {
+    const countIn = countInRef.current;
+    if (!countIn) return;
+    clearTimeout(countIn.timer);
+    countIn.clicks.forEach((click) => click.stop());
+    countInRef.current = null;
+  }
+
+  // A new or cleared loop applies at once, also mid-playback; a position
+  // outside it jumps to its start.
+  useEffect(() => {
+    loopRef.current = loopRange;
+    audio.setLoop(loopRange);
+    if (!loopRange) return;
+    const at = isPlaying ? elapsedSeconds() : pausedElapsedRef.current;
+    if (at >= loopRange.start && at < loopRange.end) return;
+    pausedElapsedRef.current = loopRange.start;
+    if (isPlaying) {
+      if (usingAudioRef.current) audio.seek(loopRange.start);
+      else startedAtRef.current = performance.now() - loopRange.start * 1000;
+    }
+    metronomeRef.current?.resync();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loopRange]);
 
   // Must be called straight from the click/keypress: the first call builds
   // the AudioContext, which browsers only allow inside a user gesture. That
@@ -109,22 +177,47 @@ export function usePlayhead(tab: Tab | null, bpm: number | null, targetRef: RefO
     if (request !== playRequestRef.current) return; // cancelled while loading
     setIsLoading(false);
     usingAudioRef.current = withAudio;
-    const from = pausedElapsedRef.current;
+    const loop = loopRef.current;
+    let from = pausedElapsedRef.current;
+    if (loop && (from < loop.start || from >= loop.end)) from = loop.start;
+    pausedElapsedRef.current = from;
     if (withAudio) {
+      // The worker drops messages sent before its pipeline existed: re-send.
+      audio.setLoop(loop);
       // Always seek: a reload (new bpm) restarts the synth at 0, and a
       // stopped synth is at 0 while the playhead may have been clicked elsewhere.
       audio.seek(from);
-      audio.play();
-    } else {
-      startedAtRef.current = performance.now() - from * 1000;
     }
+    const begin = () => {
+      countInRef.current = null;
+      if (withAudio) audio.play();
+      else startedAtRef.current = performance.now() - from * 1000;
+    };
     setIsPlaying(true);
+    const ctx = audio.getContext();
+    if (practice.countIn && ctx) {
+      // One bar of clicks on the audio clock; playback is posted early by the
+      // synth's measured start-up time so its first note follows the last click.
+      const beats = tab.timeSignature?.denominator === 4 ? tab.timeSignature.numerator : 4;
+      const secondsPerBeat = 60 / bpm;
+      const first = ctx.currentTime + COUNT_IN_LEAD;
+      const clicks = Array.from({ length: beats }, (_, i) => scheduleClick(ctx, first + i * secondsPerBeat, i === 0));
+      const lead = COUNT_IN_LEAD + beats * secondsPerBeat - (withAudio ? audio.getStartLatency() : 0);
+      countInRef.current = { timer: setTimeout(begin, Math.max(0, lead * 1000)), clicks };
+    } else {
+      begin();
+    }
   }
 
   function pause() {
     playRequestRef.current++;
     setIsLoading(false);
     if (!isPlaying) return;
+    if (countInRef.current) {
+      cancelCountIn();
+      setIsPlaying(false);
+      return;
+    }
     pausedElapsedRef.current = elapsedSeconds();
     if (usingAudioRef.current) audio.pause();
     setIsPlaying(false);
@@ -133,6 +226,7 @@ export function usePlayhead(tab: Tab | null, bpm: number | null, targetRef: RefO
   function stop() {
     playRequestRef.current++;
     setIsLoading(false);
+    cancelCountIn();
     if (usingAudioRef.current) audio.stop();
     setIsPlaying(false);
     pausedElapsedRef.current = 0;
@@ -151,10 +245,11 @@ export function usePlayhead(tab: Tab | null, bpm: number | null, targetRef: RefO
     const startSeconds = startSecondsFor(timeline, location);
     if (startSeconds === null) return;
     pausedElapsedRef.current = startSeconds;
-    if (isPlaying) {
+    if (isPlaying && !countInRef.current) {
       if (usingAudioRef.current) audio.seek(startSeconds);
       else startedAtRef.current = performance.now() - startSeconds * 1000;
     }
+    metronomeRef.current?.resync();
     lastLocationRef.current = location;
     targetRef.current?.setPlayheadPosition(location, true);
   }
@@ -171,6 +266,11 @@ export function usePlayhead(tab: Tab | null, bpm: number | null, targetRef: RefO
     if (!isPlaying || !bpm) return;
     let raf: number;
     const tick = () => {
+      // Counting in: the playhead waits on its starting beat.
+      if (countInRef.current) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       const elapsed = elapsedSeconds();
       const located = locateAtElapsedWithFraction(timeline, elapsed);
       if (located === null) {
@@ -189,7 +289,39 @@ export function usePlayhead(tab: Tab | null, bpm: number | null, targetRef: RefO
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, bpm, timeline]);
 
+  // The practice click: the shared metronome, reading the same heard
+  // position as the playhead, so it stays on the beat through loops and
+  // seeks. Straight to the speakers, past the mute: muting the guitar to play
+  // along with just the click is a real use.
+  useEffect(() => {
+    const ctx = audio.getContext();
+    if (!isPlaying || !practice.click || !bpm || !ctx) return;
+    const metronome = startMetronome({
+      ctx,
+      bpm,
+      clock: () => {
+        if (countInRef.current) return null;
+        if (usingAudioRef.current && !audio.isClockRunning()) return null;
+        return elapsedSeconds();
+      },
+      loop: () => loopRef.current,
+      isAccent: (time) => barStarts.some((start) => Math.abs(start - time) < 1e-3),
+    });
+    metronomeRef.current = metronome;
+    return () => {
+      metronome.stop();
+      metronomeRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying, practice.click, bpm, barStarts]);
+
+  /** The beat the playhead is on (or was left on), for placing a new loop there. */
+  function currentLocation(): BeatLocation | null {
+    return lastLocationRef.current;
+  }
+
   return {
+    currentLocation,
     isPlaying,
     isLoading,
     play,

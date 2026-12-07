@@ -214,3 +214,21 @@ test("a program outside the soundfont never reaches the score", () => {
   const tab: Tab = { program: 33, beats: [{ position: 0, bar: 0, notes: [{ string: 0, fret: 0, techniques: [] }] }] };
   assert.equal(tabToScore(tab).tracks[0].playbackInfo.program, 27);
 });
+
+test("a strum plays as a brush stroke: down from the low string, up from the high one", () => {
+  const chord = (strum: "down" | "up"): Tab => ({
+    beats: [{ position: 0, bar: 0, duration: 1, strum, notes: [0, 1, 2].map((string) => ({ string, fret: 0, techniques: [] })) }],
+  });
+  const down = noteOns(tabToScore(chord("down")));
+  assert.deepEqual(down.map((n) => n.key), [40, 45, 50]);
+  assert.ok(down[0].tick < down[1].tick && down[1].tick < down[2].tick, "spread across the strings");
+  const up = noteOns(tabToScore(chord("up"))).sort((a, b) => a.tick - b.tick);
+  assert.deepEqual(up.map((n) => n.key), [50, 45, 40]);
+});
+
+test("Guitar Pro's down and up strokes come in as strums", () => {
+  const result = scoreToTab(scoreFromTex("(0.6 0.5 0.4).4{bd} (0.6 0.5 0.4).4{bu} (0.6 0.5 0.4).4 r.4"));
+  assert.ok(result.ok);
+  assert.deepEqual(result.tab.beats.slice(0, 3).map((b) => b.strum), ["down", "up", undefined]);
+  assert.equal(result.unmappedTechniques, 0);
+});

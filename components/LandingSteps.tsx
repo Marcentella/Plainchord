@@ -57,7 +57,7 @@ function PlayAlong() {
   return (
     <div className="grid grid-cols-2 gap-2" aria-hidden>
       {PLAY.map((name, i) => (
-        <span key={name} className="loop-play flex items-center justify-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-base font-medium" style={{ animationDelay: `${i * 0.8}s` }}>
+        <span key={name} className="loop-play flex items-center justify-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-base font-medium" style={{ animationDelay: `${i * 0.8}s` }}>
           <ChordName name={name} />
           <CheckIcon size={16} className="loop-play-check" />
         </span>

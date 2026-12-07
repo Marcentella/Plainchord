@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowCounterClockwiseIcon, CameraIcon, CameraSlashIcon, CheckIcon, CircleNotchIcon, CrosshairIcon, HandIcon, LaptopIcon, LockIcon, MicrophoneIcon, MicrophoneSlashIcon, RulerIcon, SlidersHorizontalIcon, WaveformIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CameraIcon, CameraSlashIcon, CheckIcon, CircleNotchIcon, CrosshairIcon, FilmStripIcon, HandIcon, LaptopIcon, LockIcon, MicrophoneIcon, MicrophoneSlashIcon, PauseIcon, PlayIcon, RulerIcon, SlidersHorizontalIcon, WaveformIcon, XIcon } from "@phosphor-icons/react";
 import ChordDiagram, { type FingerMark } from "@/components/ChordDiagram";
 import CalibrationGuide from "@/components/CalibrationGuide";
 import { CalibrationLoupe, LOUPE_OFF, LOUPE_ZOOMS, useLoupeZoom } from "@/components/CalibrationLoupe";
@@ -161,6 +161,8 @@ export default function CameraCheckModal({
               : t("camera.calFretSecond"),
     });
   const running = cam.status === "running";
+  // Playing a recording (/acordes?demo) rather than the webcam: it gets play/pause and a seek bar.
+  const [fromFile, setFromFile] = useState(false);
   // The last strum: the camera's reading from the moment it started, the
   // sound once it rang, and the one verdict the two make together.
   const strum = mic.lastStrum;
@@ -260,13 +262,34 @@ export default function CameraCheckModal({
               in the row it made calibrating read like a debug panel. */}
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {running || cam.status === "loading" ? (
-              <button onClick={stop} className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
+              <button onClick={stop} className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
                 <CameraSlashIcon size={18} aria-hidden /> {t("camera.stop")}
               </button>
             ) : (
-              <button onClick={cam.start} className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
+              <button onClick={() => { setFromFile(false); void cam.start(); }} className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
                 <CameraIcon size={18} aria-hidden className="text-accent" /> {t("camera.start")}
               </button>
+            )}
+            {/* Backup for bad light: a recording picked on the spot, played
+                from memory in place of the webcam (never uploaded, never in
+                the repo). Picking one again restarts from it. */}
+            {demo && (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line px-3.5 py-1.5 transition focus-within:border-accent hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
+                <FilmStripIcon size={18} aria-hidden className="text-accent" /> {t("camera.demoVideo")}
+                <input
+                  type="file"
+                  accept="video/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    stop();
+                    setFromFile(true);
+                    void cam.start(file);
+                  }}
+                />
+              </label>
             )}
             {/* Same pill while the model and camera load, and on through the
                 few seconds after the video appears while the hand model warms
@@ -277,7 +300,7 @@ export default function CameraCheckModal({
               <button
                 disabled
                 aria-busy
-                className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 text-muted tabular-nums"
+                className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 text-muted tabular-nums"
               >
                 <CircleNotchIcon size={18} className="animate-spin text-accent" aria-hidden />
                 <span role="status">
@@ -288,21 +311,21 @@ export default function CameraCheckModal({
               </button>
             )}
             {running && cam.ready && (
-              <button onClick={cam.startCalibration} className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
+              <button onClick={cam.startCalibration} className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
                 {cam.calibrated ? <ArrowCounterClockwiseIcon size={18} aria-hidden /> : <CrosshairIcon size={18} aria-hidden className="text-accent" />}
                 {t(cam.calibrated ? "camera.recalibrate" : "camera.calibrate")}
               </button>
             )}
             {/* Independent of the camera: sound alone already says whether the chord rang right. */}
             {micListening ? (
-              <button onClick={mic.stop} className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
+              <button onClick={mic.stop} className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
                 <MicrophoneSlashIcon size={18} aria-hidden /> {t("camera.micStop")}
               </button>
             ) : (
               <button
                 onClick={mic.start}
                 disabled={mic.status === "requesting"}
-                className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 transition hover-fine:enabled:border-accent active:enabled:scale-[0.97] duration-[160ms] ease-out disabled:text-muted"
+                className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:enabled:border-accent active:enabled:scale-[0.97] duration-[160ms] ease-out disabled:text-muted"
               >
                 {mic.status === "requesting" ? (
                   <CircleNotchIcon size={18} className="animate-spin text-accent" aria-hidden />
@@ -317,7 +340,7 @@ export default function CameraCheckModal({
                 onClick={() => setSettingsOpen((v) => !v)}
                 aria-expanded={settingsOpen}
                 aria-controls="camera-settings"
-                className={`ml-auto inline-flex items-center gap-2 rounded-full px-3 py-1.5 transition hover-fine:text-foreground active:scale-[0.97] duration-[160ms] ease-out ${settingsOpen ? "text-foreground" : "text-muted"}`}
+                className={`ml-auto inline-flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover-fine:text-foreground active:scale-[0.97] duration-[160ms] ease-out ${settingsOpen ? "text-foreground" : "text-muted"}`}
               >
                 <SlidersHorizontalIcon size={18} aria-hidden /> {t("camera.settings")}
               </button>
@@ -412,7 +435,7 @@ export default function CameraCheckModal({
                   <button
                     onClick={cam.measureFrets}
                     disabled={cam.fretState.state === "waiting"}
-                    className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50"
                   >
                     <RulerIcon size={18} aria-hidden /> {t("camera.measureFrets")}
                   </button>
@@ -516,6 +539,7 @@ export default function CameraCheckModal({
               </div>
             )}
           </div>
+          {running && fromFile && <RecordingControls videoRef={videoRef} />}
           {running && cam.refinerFailed && (
             <p className="text-sm text-difficulty-dificil" role="status">
               {t("camera.refinerFailed")}
@@ -525,7 +549,7 @@ export default function CameraCheckModal({
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => void mic.strum(chord)}
-                className="inline-flex items-center gap-2 rounded-full border border-dashed border-line px-3.5 py-1.5 text-sm transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
+                className="inline-flex items-center gap-2 rounded-lg border border-dashed border-line px-3.5 py-1.5 text-sm transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
               >
                 {t("camera.demoStrum", { chord: formatChord(chord.name, notation) })}
               </button>
@@ -538,7 +562,7 @@ export default function CameraCheckModal({
                     const lifted = chord.frets.findLastIndex((f) => f > 0);
                     void mic.strum({ ...chord, frets: chord.frets.map((f, s) => (s === lifted ? 0 : f)) });
                   }}
-                  className="inline-flex items-center gap-2 rounded-full border border-dashed border-line px-3.5 py-1.5 text-sm transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
+                  className="inline-flex items-center gap-2 rounded-lg border border-dashed border-line px-3.5 py-1.5 text-sm transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
                 >
                   {t("camera.demoStrumLifted", { chord: formatChord(chord.name, notation) })}
                 </button>
@@ -782,4 +806,65 @@ function StringRow({
 /** Readings with only one finger filled in, for coloring that finger's dot. */
 function fingerReadings(finger: number, reading: FingerReading): FingerReading[] {
   return [1, 2, 3, 4].map((f) => (f === finger ? reading : null));
+}
+
+/**
+ * Play/pause and a seek bar for a recording played in place of the webcam
+ * (/acordes?demo), so a good frame can be held still for calibrating. Not
+ * the browser's own controls: those sit on the video, where calibration
+ * clicks land, and would be mirrored with it.
+ */
+function RecordingControls({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement | null> }) {
+  const t = useT();
+  const [paused, setPaused] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const sync = () => {
+      setPaused(video.paused);
+      setTime(video.currentTime);
+      setDuration(Number.isFinite(video.duration) ? video.duration : 0);
+    };
+    sync();
+    const events = ["play", "pause", "timeupdate", "seeked", "durationchange"] as const;
+    events.forEach((e) => video.addEventListener(e, sync));
+    return () => events.forEach((e) => video.removeEventListener(e, sync));
+  }, [videoRef]);
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  return (
+    <div className="flex items-center gap-3 text-xs text-muted">
+      <button
+        type="button"
+        onClick={() => {
+          const video = videoRef.current;
+          if (!video) return;
+          if (video.paused) void video.play();
+          else video.pause();
+        }}
+        aria-label={t(paused ? "camera.videoPlay" : "camera.videoPause")}
+        className="grid size-8 shrink-0 place-items-center rounded-full border border-line text-foreground transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
+      >
+        {paused ? <PlayIcon size={16} aria-hidden className="text-accent" /> : <PauseIcon size={16} aria-hidden />}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={duration || 0}
+        step={0.01}
+        value={time}
+        onChange={(e) => {
+          const video = videoRef.current;
+          if (video) video.currentTime = Number(e.target.value);
+        }}
+        aria-label={t("camera.videoSeek")}
+        className="min-w-0 flex-1"
+        style={{ accentColor: "var(--accent)" }}
+      />
+      <span className="tabular-nums">
+        {clock(time)} / {clock(duration)}
+      </span>
+    </div>
+  );
 }

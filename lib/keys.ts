@@ -13,7 +13,7 @@ const FLATS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
 const FLAT_KEYS = new Set([5, 10, 3, 8, 1]);
 
 /** Semitones from the tonic to each degree of the major scale. */
-const STEPS = [0, 2, 4, 5, 7, 9, 11];
+export const STEPS = [0, 2, 4, 5, 7, 9, 11];
 /** Triad quality on each degree: I ii iii IV V vi vii°. */
 const QUALITY = ["", "m", "m", "", "", "m", "dim"];
 export const NUMERALS = ["I", "ii", "iii", "IV", "V", "vi", "vii°"];

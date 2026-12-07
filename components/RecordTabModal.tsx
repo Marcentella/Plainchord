@@ -7,6 +7,7 @@ import { useLocale } from "@/i18n/useLocale";
 import { micErrorFor, openMic, type MicInput } from "@/lib/micInput";
 import type { Tab } from "@/lib/tab";
 import { downloadWav } from "@/lib/wav";
+import { scheduleClick } from "@/lib/metronome";
 
 type Phase = "idle" | "requesting" | "countIn" | "recording" | "processing" | "noNotes" | "denied" | "unavailable";
 type Chunk = { frame: number; samples: Float32Array };
@@ -21,17 +22,6 @@ const MAX_BPM = 200;
 // context is still spinning up (a click scheduled in the past plays late).
 const LEAD_IN = 0.3;
 
-function scheduleClick(ctx: AudioContext, at: number, accent: boolean) {
-  const osc = ctx.createOscillator();
-  osc.frequency.value = accent ? 1500 : 1000;
-  const env = ctx.createGain();
-  env.gain.setValueAtTime(0, at);
-  env.gain.linearRampToValueAtTime(0.4, at + 0.002);
-  env.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
-  osc.connect(env).connect(ctx.destination);
-  osc.start(at);
-  osc.stop(at + 0.06);
-}
 
 
 function formatElapsed(seconds: number): string {

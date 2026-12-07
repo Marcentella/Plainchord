@@ -102,13 +102,13 @@ function Segmented<T extends string>({
   onChange: (id: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-2 gap-1 rounded-full border border-line p-1">
+    <div role="group" aria-label={label} className="grid grid-cols-2 gap-1 rounded-lg border border-line p-1">
       {options.map((o) => (
         <button
           key={o.id}
           onClick={() => onChange(o.id)}
           aria-pressed={o.id === value}
-          className={`rounded-full px-3 py-1 text-sm transition duration-[160ms] ease-out active:scale-[0.97] ${
+          className={`rounded-sm px-3 py-1 text-sm transition duration-[160ms] ease-out active:scale-[0.97] ${
             o.id === value
               ? "bg-accent text-dot-text"
               : "text-muted hover-fine:text-foreground"

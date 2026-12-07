@@ -91,3 +91,23 @@ export function locateAtElapsedWithFraction(
       : 0;
   return { barIdx: result.barIdx, colIdx: result.colIdx, fraction };
 }
+
+export type LoopSpan = { start: BeatLocation; end: BeatLocation };
+
+/** Which of two beats comes first in playing order (negative: a first). */
+export function compareBeats(a: BeatLocation, b: BeatLocation): number {
+  return a.barIdx - b.barIdx || a.colIdx - b.colIdx;
+}
+
+/**
+ * The practice loop's notes, start through end inclusive, as [start, end)
+ * seconds: from the first note's start to the last note's end. null if
+ * either isn't in this timeline (a stale loop from before a tab change).
+ */
+export function loopSeconds(timeline: TimelineEntry[], loop: LoopSpan): { start: number; end: number } | null {
+  const find = (at: BeatLocation) => timeline.find((e) => e.barIdx === at.barIdx && e.colIdx === at.colIdx);
+  const [first, last] = compareBeats(loop.start, loop.end) <= 0 ? [loop.start, loop.end] : [loop.end, loop.start];
+  const a = find(first);
+  const b = find(last);
+  return a && b ? { start: a.startSeconds, end: b.startSeconds + b.durationSeconds } : null;
+}

@@ -73,7 +73,12 @@ export function overflowIds(entries: Pick<TabHistoryEntry, "id" | "importedAt">[
  */
 export function duplicateIds(entries: Pick<TabHistoryEntry, "id" | "tab">[], tab: Tab): string[] {
   const serialized = JSON.stringify(tab);
-  return entries.filter((e) => JSON.stringify(e.tab) === serialized).map((e) => e.id);
+  // A generated tab is one entry per progression: switching its feel or
+  // extras regenerates it in place instead of logging every variant.
+  const progression = tab.generatedFrom?.chords.join();
+  return entries
+    .filter((e) => JSON.stringify(e.tab) === serialized || (progression && e.tab.generatedFrom?.chords.join() === progression))
+    .map((e) => e.id);
 }
 
 export async function saveTabToHistory(tab: Tab): Promise<void> {

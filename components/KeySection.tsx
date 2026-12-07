@@ -237,7 +237,7 @@ export default function KeySection({
                     if (at.length === 1) setPopFor(null);
                   }}
                   aria-label={t("keys.removeNth", { name: name(tok), n: String(i + 1) })}
-                  className="flex items-center gap-1 rounded-full border border-accent px-2.5 py-1 text-sm font-medium transition duration-[160ms] ease-out hover-fine:bg-accent hover-fine:text-dot-text active:scale-[0.95]"
+                  className="flex items-center gap-1 rounded-lg border border-accent px-2.5 py-1 text-sm font-medium transition duration-[160ms] ease-out hover-fine:bg-accent hover-fine:text-dot-text active:scale-[0.95]"
                 >
                   {name(tok)}
                   <XIcon size={12} aria-hidden />
@@ -290,7 +290,7 @@ export default function KeySection({
                   setPopFor(null);
                 }}
                 aria-pressed={isKey(k)}
-                className={`min-w-12 rounded-full border px-4 py-1.5 text-base font-medium transition active:scale-[0.97] duration-[160ms] ease-out ${
+                className={`min-w-12 rounded-lg border px-4 py-1.5 text-base font-medium transition active:scale-[0.97] duration-[160ms] ease-out ${
                   isKey(k) ? "border-accent bg-accent text-dot-text" : "border-line hover-fine:border-accent"
                 }`}
               >

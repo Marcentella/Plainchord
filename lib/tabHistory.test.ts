@@ -37,3 +37,16 @@ test("duplicateIds returns [] when nothing matches", () => {
   const entries = [{ id: "a", tab: otherTab }];
   assert.deepEqual(duplicateIds(entries, sampleTab), []);
 });
+
+test("duplicateIds treats every variant of one generated progression as the same entry", () => {
+  const generated = (feel: "calm" | "rock", chords: string[]): Tab => ({
+    ...sampleTab,
+    generatedFrom: { chords, options: { feel, walk: false, hammer: false, slide: false, openChange: false } },
+  });
+  const entries = [
+    { id: "a", tab: generated("calm", ["G", "D"]) },
+    { id: "b", tab: generated("calm", ["Am", "F"]) },
+    { id: "c", tab: sampleTab },
+  ];
+  assert.deepEqual(duplicateIds(entries, generated("rock", ["G", "D"])), ["a"]);
+});

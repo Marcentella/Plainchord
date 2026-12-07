@@ -72,3 +72,11 @@ test("TipOffsets: the last answer's offset follows the moving tip, and goes away
   offsets.update(0, { x: 0.1, y: 0.5 }, null);
   assert.equal(offsets.apply(0, { x: 0.1, y: 0.5 }), null);
 });
+
+test("TipOffsets: an answer too far from the tip is ignored, the previous offset kept", () => {
+  const offsets = new TipOffsets();
+  offsets.update(0, { x: 0.1, y: 0.5 }, { x: 0.1, y: 0.3 }); // one string across: taken
+  offsets.update(0, { x: 0.1, y: 0.5 }, { x: 0.1, y: 0.1 }); // two strings: ignored
+  offsets.update(0, { x: 0.1, y: 0.5 }, { x: 0.2, y: 0.5 }); // two fret spaces along: ignored
+  assert.deepEqual(offsets.apply(0, { x: 0.1, y: 0.5 }), { x: 0.1, y: 0.3 });
+});

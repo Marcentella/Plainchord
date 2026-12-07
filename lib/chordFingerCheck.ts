@@ -125,6 +125,26 @@ export const LOCK_FRET_MARGIN = 0.35;
 /** A locked finger can drop out of view this long (a blink of occlusion) before unlocking. */
 export const LOCK_GRACE_MS = 500;
 
+/** An area around a target: string spacings either side of its string, fret-space margin outside its fret's cell. */
+export type LockZone = { string: number; fret: number };
+const HOLD_ZONE: LockZone = { string: LOCK_STRING_RADIUS, fret: LOCK_FRET_MARGIN };
+
+/**
+ * Experiments on /dev/camera after the 2026-11-19 demo, where a correct finger
+ * failed to count; the real check uses neither yet.
+ * `wide`: a locked finger may wobble further before the lock breaks. One way
+ * only: the lock still starts from an exact reading, so a finger sliding in
+ * from the wrong fret isn't caught on its way (live test, 2026-11-25).
+ * `covered`: per finger, its target spot looks covered next to the empty-neck
+ * picture (lib/neckCover.ts). A fingertip near its target with the spot
+ * covered counts too: the rescue.
+ */
+export type LockMode = { wide?: boolean; covered?: boolean[] };
+export const WIDE_HOLD_ZONE: LockZone = { string: 0.85, fret: 0.5 };
+export const RESCUE_ZONE: LockZone = { string: 0.9, fret: 0.6 };
+/** Which rule started a finger's lock, for the dev page. */
+export type LockVia = "exact" | "rescue";
+
 /**
  * "Snap" for a calmer check: once a finger has read exactly where the
  * diagram puts it for LOCK_MS, it stays there while it's still near,
@@ -137,6 +157,7 @@ export class FingerLock {
   private locked: (Expected | null)[] = [null, null, null, null];
   private okSince: (number | null)[] = [null, null, null, null];
   private lastNear: number[] = [0, 0, 0, 0];
+  private via: (LockVia | null)[] = [null, null, null, null];
   private chordName: string | null = null;
 
   update(
@@ -144,7 +165,8 @@ export class FingerLock {
     stable: FingerReading[],
     positions: FingerPosition[],
     timeMs: number,
-  ): { readings: FingerReading[]; locked: boolean[] } {
+    mode: LockMode = {},
+  ): { readings: FingerReading[]; locked: boolean[]; via: (LockVia | null)[] } {
     if (chord.name !== this.chordName) {
       this.reset();
       this.chordName = chord.name;
@@ -158,33 +180,40 @@ export class FingerLock {
         this.okSince[i] = null;
         return reading;
       }
+      const p = positions[i];
+      const rescued = !!(mode.covered?.[i] && p && isNear(p, target, RESCUE_ZONE));
       if (this.locked[i]) {
-        const p = positions[i];
-        if (p && isNear(p, target)) this.lastNear[i] = timeMs;
+        if (p && (isNear(p, target, mode.wide ? WIDE_HOLD_ZONE : HOLD_ZONE) || rescued)) this.lastNear[i] = timeMs;
         else if (p || timeMs - this.lastNear[i] > LOCK_GRACE_MS) this.locked[i] = null;
-      } else if (checks[i].status === "ok") {
-        this.okSince[i] ??= timeMs;
-        if (timeMs - this.okSince[i]! >= LOCK_MS) {
-          this.locked[i] = target;
-          this.lastNear[i] = timeMs;
-        }
       } else {
-        this.okSince[i] = null;
+        const via: LockVia | null = checks[i].status === "ok" ? "exact" : rescued ? "rescue" : null;
+        if (via) {
+          this.okSince[i] ??= timeMs;
+          // The latest rule that held counts: the dev page shows what got the finger over the line.
+          this.via[i] = via;
+          if (timeMs - this.okSince[i]! >= LOCK_MS) {
+            this.locked[i] = target;
+            this.lastNear[i] = timeMs;
+          }
+        } else {
+          this.okSince[i] = null;
+        }
       }
       if (!this.locked[i]) return reading;
       this.okSince[i] = null;
       // Locked: report the target cell. For a barre, the string the finger is nearest along the bar.
-      const p = positions[i];
       const string = p ? nearestOf(target.strings, p.string) : (reading?.string ?? target.strings[0]);
       return { string, fret: target.fret };
     });
-    return { readings, locked: this.locked.map((l) => l !== null) };
+    const locked = this.locked.map((l) => l !== null);
+    return { readings, locked, via: this.via.map((v, i) => (locked[i] ? v : null)) };
   }
 
   reset() {
     this.locked = [null, null, null, null];
     this.okSince = [null, null, null, null];
     this.lastNear = [0, 0, 0, 0];
+    this.via = [null, null, null, null];
     this.chordName = null;
   }
 }
@@ -193,7 +222,7 @@ function nearestOf(strings: number[], s: number): number {
   return strings.reduce((best, x) => (Math.abs(x - s) < Math.abs(best - s) ? x : best));
 }
 
-function isNear(p: NonNullable<FingerPosition>, target: Expected): boolean {
+function isNear(p: NonNullable<FingerPosition>, target: Expected, zone: LockZone): boolean {
   const stringDistance = Math.abs(nearestOf(target.strings, p.string) - p.string);
-  return stringDistance < LOCK_STRING_RADIUS && p.fret > target.fret - 1 - LOCK_FRET_MARGIN && p.fret < target.fret + LOCK_FRET_MARGIN;
+  return stringDistance < zone.string && p.fret > target.fret - 1 - zone.fret && p.fret < target.fret + zone.fret;
 }

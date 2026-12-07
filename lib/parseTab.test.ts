@@ -125,16 +125,15 @@ test("a two-digit fret merges with an overlapping single-digit fret into one bea
   assert.deepEqual(frets, [5, 12]);
 });
 
-test("an unrecognized bend-release character is ignored but its note kept", () => {
+test("a bend release ('r7') belongs to the bent note: no extra note, nothing ignored", () => {
   const result = parseTab(
     tab(["-----", "-----", "--7b9r7--", "-----", "-----", "-----"]),
   );
   assert.equal(result.ok, true);
   if (!result.ok) return;
-  assert.equal(result.ignoredChars, 1);
-  // The release lands back on 7 as a plain fretted note, no crash/data loss.
-  assert.equal(result.tab.beats.length, 2);
-  assert.equal(result.tab.beats[1].notes[0].fret, 7);
+  assert.equal(result.ignoredChars, 0);
+  assert.equal(result.tab.beats.length, 1);
+  assert.deepEqual(result.tab.beats[0].notes[0], { string: 3, fret: 7, techniques: ["b"], bendTo: 9, bendAmount: 4 });
 });
 
 test("a single stray character (e.g. tremolo picking's '^') no longer drops the whole block", () => {
@@ -150,7 +149,7 @@ test("a single stray character (e.g. tremolo picking's '^') no longer drops the 
 
 test("two stray characters on one line still causes that block to be skipped (MAX_STRAY_CHARS is deliberate, not an oversight)", () => {
   const result = parseTab(
-    tab(["-----", "-----", "--5^--7=--", "-----", "-----", "-----"]),
+    tab(["-----", "-----", "--5&--7=--", "-----", "-----", "-----"]),
   );
   assert.equal(result.ok, false);
   if (result.ok) return;
@@ -243,4 +242,137 @@ test("truncates past MAX_BEATS and reports the real total", () => {
   if (!result.ok) return;
   assert.equal(result.tab.beats.length, MAX_BEATS);
   assert.equal(result.truncatedFrom, beatCount);
+});
+
+// The writer pads every line so simultaneous notes share a column: a
+// technique's letters on one string are matched by dashes on the others.
+test("techniques on one string don't push the other strings out of step", () => {
+  const input = [
+    "e|------------------|-----------------|",
+    "B|-----8b10~---8----|--5h6-----5------|",
+    "G|-----7b9-----7----|--5-------5------|",
+    "D|------------------|--7-------7------|",
+    "A|------------------|-----------------|",
+    "E|------------------|-----------------|",
+  ].join("\n");
+  const result = parseTab(input);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const beats = result.tab.beats.map((b) => [b.bar, b.notes.map((n) => `${n.string}:${n.fret}`).sort().join(" ")]);
+  assert.deepEqual(beats, [
+    [0, "3:7 4:8"],
+    [0, "3:7 4:8"],
+    [1, "2:7 3:5 4:5"],
+    [1, "4:6"],
+    [1, "2:7 3:5 4:5"],
+  ]);
+});
+
+test("other bend spellings: target in parentheses, '^', pre-bend 'pb', and no written target", () => {
+  const result = parseTab(
+    tab(["-----", "--7b(9)--5^7--3pb5--8b--", "-----", "-----", "-----", "-----"]),
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.ignoredChars, 0);
+  assert.deepEqual(
+    result.tab.beats.map((b) => [b.notes[0].fret, b.notes[0].bendTo]),
+    [[7, 9], [5, 7], [3, 5], [8, undefined]],
+  );
+  assert.ok(result.tab.beats.every((b) => b.notes[0].techniques.includes("b")));
+});
+
+test("'<12>' is a natural harmonic on fret 12, in step with the other strings", () => {
+  const result = parseTab(
+    tab(["--<12>--", "--<12>--", "--<12>--", "-------", "-------", "-------"]),
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.ignoredChars, 0);
+  assert.equal(result.tab.beats.length, 1);
+  assert.deepEqual(result.tab.beats[0].notes.map((n) => [n.fret, n.techniques]), [[12, ["NH"]], [12, ["NH"]], [12, ["NH"]]]);
+});
+
+test("repeat signs and a trailing repeat count are not notes and not noise", () => {
+  const input = [
+    "e||:--0--:||  x2",
+    "B||*-----*||",
+    "G||:-----:||",
+    "D||:-----:||",
+    "A||:-----:||",
+    "E||:-----:||   (x4)",
+  ].join("\n");
+  const result = parseTab(input);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.ignoredChars, 0);
+  assert.equal(result.tab.beats.length, 1);
+  assert.deepEqual(result.tab.beats[0].notes, [{ string: 5, fret: 0, techniques: [] }]);
+});
+
+test("a 'P.M.' annotation tags only the notes under it, counted from the raw line (label included)", () => {
+  const input = [
+    "  P.M.----     ",
+    "e|------------|",
+    "B|------------|",
+    "G|------------|",
+    "D|------------|",
+    "A|--3--3---3--|",
+    "E|--1--1---1--|",
+  ].join("\n");
+  const result = parseTab(input);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(
+    result.tab.beats.map((b) => b.notes.every((n) => n.techniques.includes("PM"))),
+    [true, true, false],
+  );
+});
+
+test("an 'N.H.' annotation line tags natural harmonics", () => {
+  const input = ["  N.H.", "e|--12--|", "B|------|", "G|------|", "D|------|", "A|------|", "E|------|"].join("\n");
+  const result = parseTab(input);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.tab.beats[0].notes[0].techniques, ["NH"]);
+});
+
+test("the labels' tuning is kept when it isn't standard (drop D, a half step down)", () => {
+  const block = (labels: string[]) => labels.map((l) => `${l}|--0--|`).join("\n");
+  const dropD = parseTab(block(["e", "B", "G", "D", "A", "D"]));
+  assert.equal(dropD.ok, true);
+  if (!dropD.ok) return;
+  assert.deepEqual(dropD.tab.tuning, ["D", "A", "D", "G", "B", "E"]);
+  assert.deepEqual(dropD.tab.tuningMidi, [38, 45, 50, 55, 59, 64]);
+
+  const halfDown = parseTab(block(["eb", "Bb", "Gb", "Db", "Ab", "Eb"]));
+  assert.equal(halfDown.ok, true);
+  if (!halfDown.ok) return;
+  assert.deepEqual(halfDown.tab.tuningMidi, [39, 44, 49, 54, 58, 63]);
+
+  const standard = parseTab(block(["e", "B", "G", "D", "A", "E"]));
+  assert.equal(standard.ok, true);
+  if (!standard.ok) return;
+  assert.equal(standard.tab.tuning, undefined);
+});
+
+test("the example tab parses cleanly and every bar of its rhythm adds up to 4/4", async () => {
+  const { EXAMPLE_TAB, buildExampleTab } = await import("./exampleTab.ts");
+  const result = parseTab(EXAMPLE_TAB);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.ignoredChars, 0);
+  assert.equal(result.skippedBlocks, 0);
+  const techniques = new Set(result.tab.beats.flatMap((b) => b.notes.flatMap((n) => n.techniques)));
+  assert.deepEqual([...techniques].sort(), ["/", "b", "h", "p", "~"]);
+
+  const tab = buildExampleTab("Ejemplo");
+  assert.equal(tab.tempo, 80);
+  const perBar = new Map<number, number>();
+  for (const beat of tab.beats) {
+    assert.ok(beat.duration! > 0);
+    perBar.set(beat.bar, (perBar.get(beat.bar) ?? 0) + beat.duration!);
+  }
+  assert.deepEqual([...perBar.values()], [4, 4, 4, 4, 4]);
+  assert.equal(tab.beats.at(-1)!.notes.length, 5); // the closing Am
 });

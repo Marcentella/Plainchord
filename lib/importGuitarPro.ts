@@ -5,6 +5,7 @@
 // browser bundle when someone actually drops/picks a Guitar Pro file —
 // the far more common plain-text path never pays for it.
 import { importer, model, Settings } from "@coderline/alphatab";
+import { assignFingering } from "./fingering.ts";
 import type { Tab, TabBeat, TabNote, TechniqueSymbol } from "./tab";
 
 // alphaTab's fixed MIDI resolution for a quarter note — confirmed
@@ -30,7 +31,8 @@ function tuningNames(staff: model.Staff): string[] {
 }
 
 export type ImportGuitarProResult =
-  | { ok: true; tab: Tab; unmappedTechniques: number }
+  /** placedByPitch: the file had notation only (MusicXML without tab), so lib/fingering.ts chose every string and fret. */
+  | { ok: true; tab: Tab; unmappedTechniques: number; placedByPitch?: boolean }
   | { ok: false; error: "corruptFile" | "wrongStringCount" };
 
 /** First staff, across every track, that's a standard 6-string guitar. */
@@ -41,6 +43,87 @@ function findSixStringStaff(score: model.Score): model.Staff | null {
     }
   }
   return null;
+}
+
+/**
+ * First staff written as plain notation: no strings at all (a MusicXML part
+ * exported without tablature). A 4- or 7-string staff is not one: that's a
+ * real tab for another instrument, still "wrongStringCount".
+ * ponytail: the first one wins, even a vocal line before the guitar part; pick by instrument if mixed scores show up.
+ */
+function findNotationStaff(score: model.Score): model.Staff | null {
+  for (const track of score.tracks) {
+    for (const staff of track.staves) {
+      if (staff.tuning.length === 0 && !staff.isPercussion) return staff;
+    }
+  }
+  return null;
+}
+
+const STANDARD_TUNING_MIDI = [40, 45, 50, 55, 59, 64];
+
+/**
+ * Guitar music is written an octave above how it sounds. A part that says
+ * so (MusicXML <transpose>, as MuseScore exports it) already arrives at
+ * sounding pitch; a bare treble clef (with or without the little 8 below)
+ * arrives as written, so it comes down an octave here.
+ */
+function octaveShift(staff: model.Staff, bar: model.Bar): number {
+  return staff.displayTranspositionPitch === 0 && bar.clef === model.Clef.G2 ? -12 : 0;
+}
+
+/** Title, tempo, meter and program: the same for both kinds of staff. */
+function tabHeader(score: model.Score, staff: model.Staff): Omit<Tab, "beats" | "tuning" | "tuningMidi"> {
+  return {
+    // Guitar Pro files always carry title/artist fields, but plenty of
+    // real-world files just leave them blank — an empty string isn't
+    // meaningfully different from "not set" for display purposes, so both
+    // fall back to the same undefined the plain-text path already leaves
+    // these as, rather than the header showing a blank line.
+    title: score.title || undefined,
+    artist: score.artist || undefined,
+    tempo: score.tempo,
+    program: staff.track.playbackInfo.program,
+    timeSignature: score.masterBars[0]
+      ? {
+          numerator: score.masterBars[0].timeSignatureNumerator,
+          denominator: score.masterBars[0].timeSignatureDenominator,
+        }
+      : undefined,
+  };
+}
+
+/**
+ * Notation only: the pitches are known, the string and fret aren't, which
+ * is exactly lib/fingering.ts's job. Placed in one pass over the whole
+ * piece so hand shifts are weighed across bar lines too. Techniques are
+ * left out: notation-only files rarely carry guitar ones, and they'd need
+ * matching to notes the fingering may have dropped.
+ * ponytail: voice 1 only, like the tab path; a classical score's separate bass voice is lost until voices are merged.
+ */
+function tabFromPitches(score: model.Score, staff: model.Staff): ImportGuitarProResult {
+  const source = staff.bars.flatMap((bar, barIndex) =>
+    (bar.voices[0]?.beats ?? []).map((beat) => ({ beat, barIndex, shift: octaveShift(staff, bar) })),
+  );
+  // Out-of-range pitches (below the low E, past fret 20) are dropped by the fingering: nothing to place.
+  const placed = assignFingering(source.map(({ beat, shift }) => beat.notes.map((n) => n.realValue + shift)));
+  const beats: TabBeat[] = source.map(({ beat, barIndex }, i) => ({
+    position: i,
+    bar: barIndex,
+    notes: placed[i].map((p) => ({ string: p.string, fret: p.fret, techniques: [] })),
+    duration: beat.playbackDuration / MIDI_TICKS_PER_QUARTER_NOTE,
+  }));
+  return {
+    ok: true,
+    tab: {
+      ...tabHeader(score, staff),
+      beats,
+      tuning: STANDARD_TUNING_MIDI.map((value) => model.Tuning.getTextForTuning(value, false)),
+      tuningMidi: STANDARD_TUNING_MIDI,
+    },
+    unmappedTechniques: 0,
+    placedByPitch: true,
+  };
 }
 
 /**
@@ -188,11 +271,18 @@ function noteTechniques(note: model.Note): {
  * "still renders, just untagged" contract as noteTechniques — no glossary
  * symbol for any of these yet.
  */
+/** Guitar Pro's down/up strokes; its arpeggio strokes have no symbol here yet. */
+const STRUMS = new Map<model.BrushType, "down" | "up">([
+  [model.BrushType.BrushDown, "down"],
+  [model.BrushType.BrushUp, "up"],
+]);
+
 function beatHasUnmappedEffect(beat: model.Beat): boolean {
   return (
     beat.isTremolo ||
     beat.hasWhammyBar ||
-    beat.brushType !== model.BrushType.None ||
+    beat.brushType === model.BrushType.ArpeggioUp ||
+    beat.brushType === model.BrushType.ArpeggioDown ||
     beat.pickStroke !== model.PickStroke.None ||
     beat.golpe !== model.GolpeType.None ||
     beat.pop ||
@@ -214,7 +304,10 @@ function beatHasUnmappedEffect(beat: model.Beat): boolean {
  */
 export function scoreToTab(score: model.Score): ImportGuitarProResult {
   const staff = findSixStringStaff(score);
-  if (!staff) return { ok: false, error: "wrongStringCount" };
+  if (!staff) {
+    const notation = findNotationStaff(score);
+    return notation ? tabFromPitches(score, notation) : { ok: false, error: "wrongStringCount" };
+  }
 
   const beats: TabBeat[] = [];
   let unmappedTechniques = 0;
@@ -254,34 +347,22 @@ export function scoreToTab(score: model.Score): ImportGuitarProResult {
       });
 
       if (beatHasUnmappedEffect(beat)) unmappedTechniques++;
+      const strum = STRUMS.get(beat.brushType);
       beats.push({
         position: beats.length,
         bar: barIndex,
         notes,
         duration: beat.playbackDuration / MIDI_TICKS_PER_QUARTER_NOTE,
+        ...(strum && { strum }),
       });
     }
   });
 
   const tab: Tab = {
+    ...tabHeader(score, staff),
     beats,
-    // Guitar Pro files always carry title/artist fields, but plenty of
-    // real-world files just leave them blank — an empty string isn't
-    // meaningfully different from "not set" for display purposes, so both
-    // fall back to the same undefined the plain-text path already leaves
-    // these as, rather than the header showing a blank line.
-    title: score.title || undefined,
-    artist: score.artist || undefined,
-    tempo: score.tempo,
     tuning: tuningNames(staff),
     tuningMidi: [...staff.tuning].reverse(),
-    program: staff.track.playbackInfo.program,
-    timeSignature: score.masterBars[0]
-      ? {
-          numerator: score.masterBars[0].timeSignatureNumerator,
-          denominator: score.masterBars[0].timeSignatureDenominator,
-        }
-      : undefined,
   };
 
   return { ok: true, tab, unmappedTechniques };

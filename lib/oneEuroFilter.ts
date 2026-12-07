@@ -23,8 +23,8 @@ export type OneEuroSettings = {
   jitterWindow: number;
 };
 
-/** Tuned for hand landmarks at 15-30 fps in a 1280-wide frame. */
-export const FINGERTIP_FILTER: OneEuroSettings = { minCutoff: 1.2, beta: 0.02, derivativeCutoff: 1, jitterWindow: 6 };
+/** Tuned for hand landmarks at 15-30 fps in a 1280-wide frame; beta 0.02 -> 0.015 by eye on /dev/camera (2026-11-25). */
+export const FINGERTIP_FILTER: OneEuroSettings = { minCutoff: 1.2, beta: 0.015, derivativeCutoff: 1, jitterWindow: 6 };
 
 /** Fully back-and-forth movement gets this share of the normal cutoff. */
 const JITTER_FLOOR = 0.3;

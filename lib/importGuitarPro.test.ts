@@ -370,3 +370,71 @@ test("the six-string track's program is carried over for playback", () => {
   if (!result.ok) return;
   assert.equal(result.tab.program, 30);
 });
+
+// MusicXML, through the same loader. Built as strings: the format is text.
+function musicXml(attributes: string, notes: string): Uint8Array {
+  return new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>${attributes}</attributes>${notes}</measure></part></score-partwise>`);
+}
+const xmlNote = (step: string, octave: number, extra = "") =>
+  `<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>1</duration><type>quarter</type>${extra}</note>`;
+const TREBLE_8VB = `<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>`;
+const SOUNDS_OCTAVE_LOWER = `<transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>-1</octave-change></transpose>`;
+const pitchOf = (tab: { tuningMidi?: number[] }, n: { string: number; fret: number | null }) => tab.tuningMidi![n.string] + n.fret!;
+
+test("MusicXML with tablature: strings and frets come from the file", async () => {
+  const tuning = ["E2", "A2", "D3", "G3", "B3", "E4"]
+    .map((n, i) => `<staff-tuning line="${i + 1}"><tuning-step>${n[0]}</tuning-step><tuning-octave>${n[1]}</tuning-octave></staff-tuning>`)
+    .join("");
+  const tech = (s: number, f: number) => `<notations><technical><string>${s}</string><fret>${f}</fret></technical></notations>`;
+  const result = await importGuitarProFile(
+    musicXml(
+      `${TREBLE_8VB}<staff-details><staff-lines>6</staff-lines>${tuning}</staff-details>`,
+      xmlNote("C", 4, tech(5, 3)) + xmlNote("E", 4, tech(1, 0)) + xmlNote("G", 4, tech(1, 3)) + xmlNote("A", 4, tech(1, 5)),
+    ),
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.placedByPitch, undefined);
+  // MusicXML string 5 = A (counted from the top), ours 1 (counted from the low E).
+  assert.deepEqual(result.tab.beats.map((b) => [b.notes[0].string, b.notes[0].fret]), [[1, 3], [5, 0], [5, 3], [5, 5]]);
+});
+
+test("MusicXML notation only: the fingering places each note, at the pitch it sounds", async () => {
+  // Written E5 + E3 (open high and low E), C4, a rest, B3: as MuseScore exports a guitar part.
+  const notes =
+    xmlNote("E", 5) +
+    `<note><chord/><pitch><step>E</step><octave>3</octave></pitch><duration>1</duration><type>quarter</type></note>` +
+    xmlNote("C", 4) +
+    `<note><rest/><duration>1</duration><type>quarter</type></note>` +
+    xmlNote("B", 3);
+  for (const attributes of [TREBLE_8VB + SOUNDS_OCTAVE_LOWER, TREBLE_8VB]) {
+    const result = await importGuitarProFile(musicXml(attributes, notes));
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.placedByPitch, true);
+    const { tab } = result;
+    assert.deepEqual(tab.tuning, ["E", "A", "D", "G", "B", "E"]);
+    assert.deepEqual(tab.beats.map((b) => b.notes.map((n) => pitchOf(tab, n)).sort((a, b) => a - b)), [[40, 64], [48], [], [47]]);
+    assert.deepEqual(tab.beats.map((b) => b.duration), [1, 1, 1, 1]);
+  }
+});
+
+test("a long notation-only file is placed in well under a second", async () => {
+  const scale = ["C", "D", "E", "F", "G", "A", "B"];
+  const bars = Array.from({ length: 150 }, (_, bar) =>
+    `<measure number="${bar + 1}">${bar === 0 ? `<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>${TREBLE_8VB}</attributes>` : ""}` +
+    [0, 1, 2, 3].map((i) => xmlNote(scale[(bar + i * 2) % 7], 4 + ((bar + i) % 2))).join("") +
+    `</measure>`,
+  ).join("");
+  const bytes = new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1">${bars}</part></score-partwise>`);
+  const start = performance.now();
+  const result = await importGuitarProFile(bytes);
+  const ms = performance.now() - start;
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.tab.beats.length, 600);
+  assert.ok(ms < 1000, `took ${Math.round(ms)} ms`);
+});
