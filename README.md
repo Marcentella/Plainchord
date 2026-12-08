@@ -46,7 +46,7 @@ PlainChord es gratis y va a seguir siéndolo.
 | Estilos | Tailwind CSS | Poco que configurar para un proyecto de una persona |
 | Datos | JSON | Los acordes y el glosario son datos pequeños y estables; no hace falta una base de datos que mantener ni pagar |
 | Tablaturas Guitar Pro | alphaTab | Solo como lector de archivos; el dibujo es propio |
-| Sonido | alphaSynth con el soundfont Fluid R3 (MIT) | Reproducción en el navegador, recortado a los sonidos de guitarra |
+| Sonido | alphaSynth con el soundfont Ultimate Guitar Kit v2 | Reproducción en el navegador; una guitarra eléctrica limpia, con la saturación hecha por una cadena de efectos propia |
 | Afinador | Pitchy | Detecta una sola nota con precisión de cents |
 | Detección de acordes | Meyda y Web Audio API | Reduce el audio a 12 notas y lo compara con cada acorde de la biblioteca |
 | Cámara | MediaPipe Hand Landmarker y un refinador propio con ONNX Runtime Web | Ubica la mano en cada cuadro; el refinador corrige dónde presiona cada dedo |
@@ -81,7 +81,7 @@ Versión del proyecto de título (noviembre de 2026). Las pruebas hechas con gui
 
 ## Créditos
 
-- Fluid R3 GM SoundFont, de Frank Wen y Toby Smithe (licencia MIT). La versión incluida conserva solo los sonidos de guitarra; el detalle está en `public/soundfont/LICENSE`.
+- Ultimate Guitar Kit v2, de Greg Schlaepfer, incluido con permiso de su autor (todos los derechos reservados). La versión incluida está comprimida y con un final más suave por nota; el detalle está en `public/soundfont/LICENSE`.
 - MediaPipe Hand Landmarker, de Google (licencia Apache 2.0).
 - RTMPose, del proyecto MMPose de OpenMMLab (licencia Apache 2.0), para el modo de alta precisión de la cámara.
 - Términos de Servicio y Política de Privacidad: `/terminos` y `/privacidad` dentro de la app.

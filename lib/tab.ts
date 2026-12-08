@@ -116,7 +116,7 @@ export type Tab = {
   tuning?: string[];
   /** Same strings as `tuning`, low to high, but as exact MIDI note numbers (standard = [40, 45, 50, 55, 59, 64]) — `tuning` carries no octaves, so playback can't recover pitch from it. Guitar Pro imports, or a plain-text paste whose string labels spell a non-standard tuning; unset means standard tuning. */
   tuningMidi?: number[];
-  /** General MIDI program of the imported track (25 = steel, 27 = clean, 30 = distortion...). Guitar Pro imports only; playback resolves it through playbackProgramFor (lib/tabToScore.ts), which falls back to clean guitar. */
+  /** General MIDI program of the imported track (25 = steel, 27 = clean, 30 = distortion...). Guitar Pro imports only; playback reads it only to pick the tone (lib/toneChain.ts toneFor): driven for 29 and 30, clean otherwise. */
   program?: number;
   /** e.g. {numerator:4, denominator:4} for 4/4. Guitar Pro imports and recordings (always 4/4 for now). */
   timeSignature?: { numerator: number; denominator: number };

@@ -66,14 +66,16 @@ export function micErrorFor(err: unknown): MicError {
   return name === "NotFoundError" || name === "OverconstrainedError" ? "unavailable" : "denied";
 }
 
-export type DemoInput = Omit<MicInput, "source"> & { strum: (chord: Chord) => void };
+/** strum: `delay` seconds from now, to line up with what the room hears. */
+export type DemoInput = Omit<MicInput, "source"> & { strum: (chord: Chord, delay?: number) => void };
 
 /**
  * Stand-in for openMic() behind /acordes?demo: no mic, a synthesized strum
- * instead, fed straight into the same analyser (so the real detector does the
- * listening) and to the speakers (so a room can hear it). Same tone color as
- * the detection tests' synthChord — harmonics 1-12 at 1/h — which every
- * library chord already passes.
+ * instead, fed straight into the same analyser so the real detector does the
+ * listening. Same tone color as the detection tests' synthChord — harmonics
+ * 1-12 at 1/h — which every library chord already passes. Silent: the room
+ * hears the same chord on the site's guitar instead (lib/useChordSound.ts),
+ * started by the caller, so muting the site leaves the detector working.
  */
 export function openDemoInput(fftSize: number): DemoInput {
   const audioCtx = new AudioContext();
@@ -81,7 +83,6 @@ export function openDemoInput(fftSize: number): DemoInput {
   analyser.fftSize = fftSize;
   const bus = audioCtx.createGain();
   bus.connect(analyser);
-  bus.connect(audioCtx.destination);
   const wave = strumWave(audioCtx);
 
   return {
@@ -90,8 +91,8 @@ export function openDemoInput(fftSize: number): DemoInput {
     stop() {
       void audioCtx.close();
     },
-    strum(chord) {
-      strumAt(audioCtx, wave, bus, chord, audioCtx.currentTime);
+    strum(chord, delay = 0) {
+      strumAt(audioCtx, wave, bus, chord, audioCtx.currentTime + delay);
     },
   };
 }

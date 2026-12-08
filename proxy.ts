@@ -19,7 +19,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Skips Next internals and any path with a file extension (images,
-  // the .sf2 soundfont, synth-worklet.js). soundfont/ is excluded by
+  // the soundfont, synth-worklet.js). soundfont/ is excluded by
   // name too: its LICENSE file has no extension and would otherwise be
   // redirected to /es/soundfont/LICENSE and 404.
   matcher: ["/((?!_next|soundfont|.*\\..*).*)"],

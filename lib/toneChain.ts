@@ -1,7 +1,7 @@
 // A fixed "guitar through an amp in a room" chain between the synth and the
-// speakers, to take the toy edge off the Fluid R3 samples. Not user-facing
-// tone control (CLAUDE.md keeps tone guidance out of scope): the app ships one
-// preset (TONE_DEFAULT); /dev/synth exposes the knobs only to pick it by ear.
+// speakers. Not user-facing tone control (CLAUDE.md keeps tone guidance out
+// of scope): the app ships two presets, picked by the tab itself (toneFor);
+// /dev/synth and /dev/sonido expose the knobs only to pick them by ear.
 //
 // input -> high-pass -> compressor -> saturation -> cabinet EQ -> dry
 //                                                              -> chorus (L/R) -> sum -> trim -> output
@@ -48,6 +48,27 @@ export const TONE_DEFAULT: ToneSettings = {
   reverbMix: 0.36,
   outputGain: 0.8,
 };
+
+/**
+ * Overdrive made from the clean kit (public/soundfont/UltimateGuitarKit-v1.sf3
+ * has no driven samples): more saturation, a darker cabinet, less doubling
+ * and room. Picked by ear on /dev/sonido (2026-12-08).
+ */
+export const TONE_DRIVEN: ToneSettings = {
+  enabled: true,
+  compressor: true,
+  drive: 10,
+  cab: true,
+  cabLowpassHz: 4000,
+  chorusMix: 0.15,
+  reverbMix: 0.2,
+  outputGain: 0.7,
+};
+
+/** A Guitar Pro track asking for overdrive (GM 29) or distortion (30) gets the driven chain; everything else plays clean. */
+export function toneFor(tab: { program?: number }): ToneSettings {
+  return tab.program === 29 || tab.program === 30 ? TONE_DRIVEN : TONE_DEFAULT;
+}
 
 // Smoothing time for parameter changes, so a slider drag never clicks.
 const RAMP = 0.02;

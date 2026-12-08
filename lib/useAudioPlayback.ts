@@ -48,7 +48,7 @@ type Pipeline = {
  * worklet (public/synth-worklet.js) -> gain (mute) -> speakers, fed by the
  * alphaSynth worker (lib/synth/synthWorker.ts). Nothing is created or
  * downloaded until the first ensureReady(), which must run inside the Play
- * click: that click is the gesture that unlocks audio, and the ~9.6 MB
+ * click: that click is the gesture that unlocks audio, and the ~6.7 MB
  * soundfont is only paid for by someone who actually presses Play.
  *
  * The synth reports its position ~10 times a second; getElapsedSeconds()
@@ -68,7 +68,7 @@ export function useAudioPlayback(onFinished: () => void) {
     settings: TONE_DEFAULT,
     chain: null,
   });
-  const loadedRef = useRef<{ tab: Tab; bpm: number } | null>(null);
+  const loadedRef = useRef<{ tab: Tab; bpm: number; program?: number } | null>(null);
   const resolveReadyRef = useRef<((ok: boolean) => void) | null>(null);
   const failedRef = useRef(false); // sticky: once audio fails, stay on the silent clock
   // Last reported position and when it arrived; `at` is null until the first
@@ -194,19 +194,19 @@ export function useAudioPlayback(onFinished: () => void) {
    * play it: true, or false if audio is unavailable (the caller falls back to
    * the silent timer clock).
    */
-  async function ensureReady(tab: Tab, bpm: number): Promise<boolean> {
+  async function ensureReady(tab: Tab, bpm: number, program?: number): Promise<boolean> {
     if (failedRef.current) return false;
     pipelineRef.current ??= createPipeline();
     if (!(await pipelineRef.current)) return false;
     const loaded = loadedRef.current;
-    if (loaded?.tab === tab && loaded.bpm === bpm) return true;
+    if (loaded?.tab === tab && loaded.bpm === bpm && loaded.program === program) return true;
     // The synth says "ready" once it has both the soundfont (first time
     // only, still downloading) and this MIDI; a reload loses the position,
     // so the caller seeks back afterwards.
     const ready = new Promise<boolean>((resolve) => (resolveReadyRef.current = resolve));
-    post({ type: "loadTab", tab, bpm });
+    post({ type: "loadTab", tab, bpm, program });
     if (!(await ready)) return false;
-    loadedRef.current = { tab, bpm };
+    loadedRef.current = { tab, bpm, program };
     setStatus("ready");
     return true;
   }

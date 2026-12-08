@@ -2,9 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.ngrok-free.app", "*.tunnelmole.net"],
-  // The ~9.6 MB soundfont would otherwise be revalidated on every visit
+  // The ~6.7 MB soundfont would otherwise be revalidated on every visit
   // (Vercel's default for /public). Soundfont filenames are versioned, so a
-  // changed font gets a new name instead of fighting this cache. Only .sf2:
+  // changed font gets a new name instead of fighting this cache. Only .sf2/.sf3:
   // the LICENSE beside it isn't versioned and must stay revalidated.
   async headers() {
     return [
@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/soundfont/:file(.*\.sf2)",
+        source: "/soundfont/:file(.*\.sf[23])",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       // Same reasoning for the hand-tracking runtime (~14.6 MB) and model

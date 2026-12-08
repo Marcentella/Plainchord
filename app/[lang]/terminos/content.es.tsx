@@ -125,14 +125,15 @@ export default function TermsEs() {
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-medium">8. Créditos de terceros</h2>
           <p className="text-sm">
-            La reproducción de tablaturas usa el sonido de guitarra del
-            SoundFont Fluid R3 GM, © 2000-2002, 2008 Frank Wen y © 2008 Toby
-            Smithe, distribuido bajo la{" "}
+            La reproducción de tablaturas usa el SoundFont Ultimate Guitar Kit
+            v2, © 2005 Greg Schlaepfer, incluido con permiso de su autor. Todos
+            los derechos le pertenecen. PlainChord incluye una versión
+            modificada: muestras comprimidas y un final más suave para cada
+            nota (
             <a href="/soundfont/LICENSE" className="text-accent underline">
-              licencia MIT
+              detalle
             </a>
-            . PlainChord incluye una versión modificada: solo los sonidos de
-            guitarra, convertidos a mono.
+            ).
           </p>
           <p className="text-sm">
             La importación de archivos Guitar Pro y la síntesis de audio usan{" "}

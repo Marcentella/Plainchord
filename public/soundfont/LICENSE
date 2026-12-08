@@ -1,27 +1,12 @@
-FluidR3_GM_guitars-v1.sf2 is a modified version of the Fluid R3 GM SoundFont:
-only the General MIDI guitar presets 25-31 are kept, and their samples were
-converted to mono. The original font's license follows.
+UltimateGuitarKit-v1.sf3 is a modified version of Ultimate Guitar Kit v2,
+a SoundFont by Greg Schlaepfer, (c) 2005 Greg Schlaepfer. All rights
+reserved.
 
-Fluid R3 GM SoundFont
-Copyright (c) 2000-2002, 2008 Frank Wen
-Copyright (c) 2008 Toby Smithe
+It is included in PlainChord with the author's permission: asked on
+2026-09-23, he answered on 2026-10-23 that editing and redistributing the
+kit this way is fine. That permission covers this copy; it is not a license
+to reuse the file elsewhere.
 
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Changes from the original: samples compressed to Ogg Vorbis (SF3 format),
+and every instrument zone without a release time of its own given 0.5 s,
+so notes fade instead of stopping dead.

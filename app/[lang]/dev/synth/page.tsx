@@ -40,16 +40,12 @@ const SNIPPETS = {
 
 type SnippetKey = keyof typeof SNIPPETS;
 
-// Standard General MIDI guitar programs, which is what Guitar Pro files
-// carry -- public/soundfont/FluidR3_GM_guitars-v1.sf2 keeps just these presets.
+// The presets of public/soundfont/UltimateGuitarKit-v1.sf3 (the site plays Lead).
 const PROGRAMS = {
-  steel: { label: "Cuerdas de acero", program: 25 },
-  jazz: { label: "Jazz", program: 26 },
-  clean: { label: "Eléctrica limpia", program: 27 },
-  muted: { label: "Palm mute", program: 28 },
-  overdrive: { label: "Overdrive", program: 29 },
-  distortion: { label: "Distorsión", program: 30 },
-  harmonics: { label: "Armónicos", program: 31 },
+  lead: { label: "Lead", program: 0 },
+  slides: { label: "Slides", program: 1 },
+  chord: { label: "Chord", program: 2 },
+  smooth: { label: "Smooth", program: 3 },
 } as const;
 
 type ProgramKey = keyof typeof PROGRAMS;
@@ -96,7 +92,7 @@ export default function SynthDevPage() {
   const setupRef = useRef<Promise<void> | null>(null);
 
   const [snippet, setSnippet] = useState<SnippetKey>("scale");
-  const [program, setProgram] = useState<ProgramKey>("clean");
+  const [program, setProgram] = useState<ProgramKey>("lead");
   const [vibrato, setVibrato] = useState<VibratoSettings>(DEFAULT_VIBRATO);
   const [stress, setStress] = useState(false);
   const [ready, setReady] = useState(false);

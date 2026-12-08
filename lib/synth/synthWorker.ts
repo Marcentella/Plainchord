@@ -35,7 +35,8 @@ type VibratoSettings = {
 type InMessage =
   | { type: "init"; port: MessagePort; sampleRate: number; bufferTimeInMilliseconds: number }
   | { type: "load"; tex: string; program: number }
-  | { type: "loadTab"; tab: Tab; bpm: number }
+  /** program: another of the kit's presets than KIT_PROGRAM (/dev/sonido compares them). */
+  | { type: "loadTab"; tab: Tab; bpm: number; program?: number }
   | { type: "play" }
   | { type: "pause" }
   | { type: "stop" }
@@ -186,11 +187,13 @@ function regenerateMidi(generatorSettings: Settings = settings): void {
   player.loadMidiFile(midiFile);
 }
 
-// Versioned name: next.config.ts serves /soundfont/* as immutable for a
-// year, so a changed font must get a new filename to reach returning visitors.
-const SOUNDFONT_URL = "/soundfont/FluidR3_GM_guitars-v1.sf2";
+// Ultimate Guitar Kit v2 (see public/soundfont/LICENSE), built with
+// scripts/soundfont-sf3.py --quality 4 --release 0.5. Versioned name:
+// next.config.ts serves /soundfont/* as immutable for a year, so a changed
+// font must get a new filename to reach returning visitors.
+const SOUNDFONT_URL = "/soundfont/UltimateGuitarKit-v1.sf3";
 
-/** Streams the soundfont so the page can show real progress (it's ~9.6 MB). */
+/** Streams the soundfont so the page can show real progress (it's ~6.7 MB). */
 async function loadSoundFont(): Promise<Uint8Array> {
   const response = await fetch(SOUNDFONT_URL);
   if (!response.ok || !response.body) throw new Error(`soundfont: ${response.status} ${response.statusText}`);
@@ -282,6 +285,7 @@ self.onmessage = (event: MessageEvent<InMessage>) => {
     case "loadTab":
       try {
         score = tabToScore(message.tab, { tempo: message.bpm });
+        if (message.program !== undefined) applyProgram(score, message.program);
         loadedBpm = message.bpm;
         regenerateMidi(createPlaybackSettings());
         applyLoop();

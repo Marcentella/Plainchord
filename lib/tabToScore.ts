@@ -7,19 +7,14 @@
 import { model, Settings } from "@coderline/alphatab";
 import type { Tab, TabBeat, TabNote } from "./tab";
 
-/** GM program 27 — "Clean Guitar" in public/soundfont/FluidR3_GM_guitars-v1.sf2. */
-const DEFAULT_PROGRAM = 27;
 /**
- * The only presets public/soundfont/FluidR3_GM_guitars-v1.sf2 keeps (it was trimmed to
- * GM guitars 25-31: steel, jazz, clean, muted, overdrive, distortion,
- * harmonics). Any other program resolves to no preset and plays silence.
+ * Every tab plays Ultimate Guitar Kit's "Lead Guitar" preset (program 0 in
+ * public/soundfont/UltimateGuitarKit-v1.sf3), whatever program its source
+ * asks for: the kit is one clean electric guitar. A Guitar Pro track asking
+ * for overdrive or distortion gets it from the tone chain instead
+ * (lib/toneChain.ts toneFor).
  */
-const SOUNDFONT_PROGRAMS = new Set([25, 26, 27, 28, 29, 30, 31]);
-
-/** The program a tab plays with: its own track program when the soundfont has it, else clean guitar. */
-export function playbackProgramFor(tab: Pick<Tab, "program">): number {
-  return tab.program !== undefined && SOUNDFONT_PROGRAMS.has(tab.program) ? tab.program : DEFAULT_PROGRAM;
-}
+export const KIT_PROGRAM = 0;
 const DEFAULT_TEMPO = 120;
 const TICKS_PER_QUARTER = 960;
 const STANDARD_TUNING_LOW_TO_HIGH = [40, 45, 50, 55, 59, 64];
@@ -262,7 +257,7 @@ export function tabToScore(tab: Tab, options: TabToScoreOptions = {}): model.Sco
   // score it loads itself; the secondary channel is where notes that need
   // their own pitch bend (bends, vibrato) go so they don't drag other notes.
   const playback = track.playbackInfo;
-  playback.program = playbackProgramFor(tab);
+  playback.program = KIT_PROGRAM;
   playback.primaryChannel = 0;
   playback.secondaryChannel = 1;
   playback.port = 1;

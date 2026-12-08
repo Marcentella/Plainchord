@@ -120,14 +120,14 @@ export default function TermsEn() {
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-medium">8. Third-party credits</h2>
           <p className="text-sm">
-            Tab playback uses the guitar sounds from the Fluid R3 GM
-            SoundFont, © 2000-2002, 2008 Frank Wen and © 2008 Toby Smithe,
-            distributed under the{" "}
+            Tab playback uses the Ultimate Guitar Kit v2 SoundFont, © 2005 Greg
+            Schlaepfer, included with its author&apos;s permission. All rights
+            remain his. PlainChord includes a modified version: compressed
+            samples and a softer ending for each note (
             <a href="/soundfont/LICENSE" className="text-accent underline">
-              MIT license
+              details
             </a>
-            . PlainChord includes a modified version: only the guitar sounds,
-            converted to mono.
+            ).
           </p>
           <p className="text-sm">
             Guitar Pro file import and audio synthesis use{" "}

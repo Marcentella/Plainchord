@@ -5,6 +5,7 @@ import type { Tab } from "./tab";
 import { groupIntoBars } from "./groupIntoBars";
 import { buildTimeline, locateAtElapsedWithFraction, loopSeconds, startSecondsFor, type BeatLocation, type LoopSpan } from "./playhead";
 import { useAudioPlayback } from "./useAudioPlayback";
+import { toneFor } from "./toneChain";
 import { scheduleClick, startMetronome } from "./metronome";
 
 /** The practice toolbox's settings (components/PracticeToolbox.tsx). */
@@ -173,6 +174,7 @@ export function usePlayhead(
     if (isPlaying || isLoading || !bpm || !tab) return;
     const request = ++playRequestRef.current;
     setIsLoading(true);
+    audio.setTone(toneFor(tab));
     const withAudio = await audio.ensureReady(tab, bpm);
     if (request !== playRequestRef.current) return; // cancelled while loading
     setIsLoading(false);

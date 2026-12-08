@@ -11,7 +11,7 @@ import { detectKey, keyView, noteName, type HarmonicFunction } from "@/lib/keys"
 import { formatChord } from "@/lib/notation";
 import { useNotation } from "@/lib/useNotation";
 import { transitionDifficulty } from "@/lib/transitionDifficulty";
-import { playChords } from "@/lib/strum";
+import { useChordSound } from "@/lib/useChordSound";
 import { useIsomorphicLayoutEffect } from "@/lib/useIsomorphicLayoutEffect";
 import { useT } from "@/i18n/LocaleProvider";
 import { useLocale } from "@/i18n/useLocale";
@@ -39,13 +39,14 @@ const POP_ANCHOR = ["left-0 origin-top-left", "left-1/2 -translate-x-1/2 origin-
 type Key = { tonic: number; minor: boolean };
 
 /** Hear it: a small speaker button beside whatever it plays (never inside another button). */
-function PlayButton({ chords, label, className = "" }: { chords: Chord[]; label: string; className?: string }) {
+function PlayButton({ onPlay, loading, label, className = "" }: { onPlay: () => void; loading: boolean; label: string; className?: string }) {
   return (
     <button
-      onClick={() => playChords(chords)}
+      onClick={onPlay}
       aria-label={label}
+      aria-busy={loading}
       title={label}
-      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition duration-[160ms] ease-out hover-fine:bg-line hover-fine:text-foreground active:scale-[0.92] ${className}`}
+      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition duration-[160ms] ease-out hover-fine:bg-line hover-fine:text-foreground active:scale-[0.92] ${loading ? "animate-pulse" : ""} ${className}`}
     >
       <SpeakerHighIcon size={18} aria-hidden />
     </button>
@@ -81,6 +82,9 @@ export default function KeySection({
   const locale = useLocale();
   const notation = useNotation();
   const name = (n: string) => formatChord(n, notation);
+
+  // The speaker buttons: the site's guitar, downloaded on the first click.
+  const sound = useChordSound();
   // "G", or "La menor" when the relative minor is home.
   const keyLabel = ({ tonic, minor }: Key) =>
     minor ? t("keys.minor", { note: name(noteName((tonic + 9) % 12, tonic)) }) : name(noteName(tonic));
@@ -251,7 +255,7 @@ export default function KeySection({
           </div>
         )}
 
-        {chord && <PlayButton chords={[chord]} label={t("keys.listen", { name: name(n) })} className="absolute bottom-1 right-1" />}
+        {chord && <PlayButton onPlay={() => void sound.play([chord])} loading={sound.loading} label={t("keys.listen", { name: name(n) })} className="absolute bottom-1 right-1" />}
       </li>
     );
   };
@@ -359,7 +363,7 @@ export default function KeySection({
                         </Fragment>
                       ))}
                     </button>
-                    {found.every(Boolean) && <PlayButton chords={found as Chord[]} label={t("keys.listen", { name: names.map(name).join(" ") })} />}
+                    {found.every(Boolean) && <PlayButton onPlay={() => void sound.play(found as Chord[])} loading={sound.loading} label={t("keys.listen", { name: names.map(name).join(" ") })} />}
                   </li>
                 );
               })}

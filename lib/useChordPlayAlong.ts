@@ -12,6 +12,7 @@ import {
   type PlayAlongState,
 } from "./chordDetection";
 import { micErrorFor, openDemoInput, openMic, type DemoInput, type MicError, type MicInput } from "./micInput";
+import { useChordSound } from "./useChordSound";
 
 export type PlayAlongStatus = "idle" | "requesting" | "listening" | MicError;
 
@@ -34,6 +35,7 @@ export function useChordPlayAlong(targets: (Chord | undefined)[], demo = false) 
   const [progress, setProgress] = useState<PlayAlongState>(() => initialPlayAlong(targets));
   const [justMatched, setJustMatched] = useState<number | null>(null);
   const [micSilent, setMicSilent] = useState(false);
+  const sound = useChordSound(); // demo: what the room hears
 
   const targetsRef = useRef(targets);
   const progressRef = useRef(progress);
@@ -153,15 +155,18 @@ export function useChordPlayAlong(targets: (Chord | undefined)[], demo = false) 
     start,
     stop,
     /**
-     * Demo mode only: strum `chord` into the detector and the speakers,
-     * starting play-along first if it isn't running — and waiting for it, so
-     * the strum doesn't ring out while Meyda is still loading.
+     * Demo mode only: strum `chord` into the detector (silently) and on the
+     * site's guitar, starting play-along first if it isn't running. Both wait
+     * until the detector and the guitar have loaded, then start together.
      */
     strum: async (chord: Chord) => {
       if (!demo) return;
+      // First, still inside the click: it builds the guitar's AudioContext.
+      const guitar = sound.prepare([chord]);
       if (!micRef.current) await start();
+      const heard = await guitar;
       const mic = micRef.current;
-      if (mic && "strum" in mic) mic.strum(chord);
+      if (mic && "strum" in mic) mic.strum(chord, heard ? sound.start() : 0);
     },
   };
 }

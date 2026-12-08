@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { allChords, type Chord } from "./chords";
 import { DETECTION, extractFrame, matchesTarget, rankChords, type Ranked } from "./chordDetection";
 import { listInputs, micErrorFor, openDemoInput, openMic, type DemoInput, type MicError, type MicInput } from "./micInput";
+import { useChordSound } from "./useChordSound";
 import { initialStrum, rmsOf, stepStrum } from "./strumDetect";
 import { checkStrings, type StringResult } from "./stringCheck";
 
@@ -84,6 +85,7 @@ export function useStrumCheck<T>({
   const [micSilent, setMicSilent] = useState(false);
   const [inputs, setInputs] = useState<{ id: string; label: string }[]>([]);
   const [inputId, setInputId] = useState<string | undefined>(undefined);
+  const sound = useChordSound(); // demo: what the room hears
 
   const optionsRef = useRef({ target, onOnset });
   useEffect(() => {
@@ -238,9 +240,12 @@ export function useStrumCheck<T>({
       setInputId(id);
       if (micRef.current) void start(id);
     },
-    /** Demo only: strum `chord` into the detector and the speakers, starting to listen first if needed. */
+    /** Demo only: strum `chord` into the detector (silently) and on the site's
+     *  guitar, starting to listen first if needed; both start once both have loaded. */
     strum: async (chord: Chord) => {
       if (!demo) return;
+      // First, still inside the click: it builds the guitar's AudioContext.
+      const guitar = sound.prepare([chord]);
       if (!micRef.current) {
         await start();
         // Strum only once the detector has heard a silent frame: a strum
@@ -249,8 +254,9 @@ export function useStrumCheck<T>({
         // page's frames (a covered window runs at ~2 frames a second).
         await firstFrameRef.current?.promise;
       }
+      const heard = await guitar;
       const mic = micRef.current;
-      if (mic && "strum" in mic) mic.strum(chord);
+      if (mic && "strum" in mic) mic.strum(chord, heard ? sound.start() : 0);
     },
   };
 }
