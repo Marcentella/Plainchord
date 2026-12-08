@@ -12,6 +12,7 @@ import { formatChord } from "@/lib/notation";
 import { useNotation } from "@/lib/useNotation";
 import { transitionDifficulty } from "@/lib/transitionDifficulty";
 import { useChordSound } from "@/lib/useChordSound";
+import LoadOutline from "@/components/LoadOutline";
 import { useIsomorphicLayoutEffect } from "@/lib/useIsomorphicLayoutEffect";
 import { useT } from "@/i18n/LocaleProvider";
 import { useLocale } from "@/i18n/useLocale";
@@ -39,15 +40,16 @@ const POP_ANCHOR = ["left-0 origin-top-left", "left-1/2 -translate-x-1/2 origin-
 type Key = { tonic: number; minor: boolean };
 
 /** Hear it: a small speaker button beside whatever it plays (never inside another button). */
-function PlayButton({ onPlay, loading, label, className = "" }: { onPlay: () => void; loading: boolean; label: string; className?: string }) {
+function PlayButton({ onPlay, progress, label, className = "" }: { onPlay: () => void; progress: number | null; label: string; className?: string }) {
   return (
     <button
       onClick={onPlay}
       aria-label={label}
-      aria-busy={loading}
+      aria-busy={progress !== null}
       title={label}
-      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition duration-[160ms] ease-out hover-fine:bg-line hover-fine:text-foreground active:scale-[0.92] ${loading ? "animate-pulse" : ""} ${className}`}
+      className={`relative flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition duration-[160ms] ease-out hover-fine:bg-line hover-fine:text-foreground active:scale-[0.92] ${className}`}
     >
+      <LoadOutline progress={progress} radius="full" inset={4} />
       <SpeakerHighIcon size={18} aria-hidden />
     </button>
   );
@@ -83,8 +85,15 @@ export default function KeySection({
   const notation = useNotation();
   const name = (n: string) => formatChord(n, notation);
 
-  // The speaker buttons: the site's guitar, downloaded on the first click.
+  // The speaker buttons: the site's guitar, downloaded on the first click,
+  // drawn as the pressed button's outline filling in.
   const sound = useChordSound();
+  const [pressed, setPressed] = useState<string | null>(null);
+  const playFrom = (id: string, chords: Chord[]) => {
+    setPressed(id);
+    void sound.play(chords);
+  };
+  const progressFor = (id: string) => (pressed === id ? sound.progress : null);
   // "G", or "La menor" when the relative minor is home.
   const keyLabel = ({ tonic, minor }: Key) =>
     minor ? t("keys.minor", { note: name(noteName((tonic + 9) % 12, tonic)) }) : name(noteName(tonic));
@@ -255,7 +264,7 @@ export default function KeySection({
           </div>
         )}
 
-        {chord && <PlayButton onPlay={() => void sound.play([chord])} loading={sound.loading} label={t("keys.listen", { name: name(n) })} className="absolute bottom-1 right-1" />}
+        {chord && <PlayButton onPlay={() => playFrom(`card-${n}`, [chord])} progress={progressFor(`card-${n}`)} label={t("keys.listen", { name: name(n) })} className="absolute bottom-1 right-1" />}
       </li>
     );
   };
@@ -363,7 +372,7 @@ export default function KeySection({
                         </Fragment>
                       ))}
                     </button>
-                    {found.every(Boolean) && <PlayButton onPlay={() => void sound.play(found as Chord[])} loading={sound.loading} label={t("keys.listen", { name: names.map(name).join(" ") })} />}
+                    {found.every(Boolean) && <PlayButton onPlay={() => playFrom(`row-${names.join("-")}`, found as Chord[])} progress={progressFor(`row-${names.join("-")}`)} label={t("keys.listen", { name: names.map(name).join(" ") })} />}
                   </li>
                 );
               })}

@@ -112,7 +112,9 @@ export function useAudioPlayback(onFinished: () => void) {
   function onMessage(message: OutMessage) {
     switch (message.type) {
       case "soundFontProgress":
-        if (message.total) setProgress(message.loaded / message.total);
+        // Whole percents only: a report arrives per network chunk, and each
+        // new value re-renders the page that owns this hook.
+        if (message.total) setProgress(Math.floor((message.loaded / message.total) * 100) / 100);
         break;
       case "ready":
         resolveReadyRef.current?.(true);

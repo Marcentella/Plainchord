@@ -242,6 +242,8 @@ export function useStrumCheck<T>({
     },
     /** Demo only: strum `chord` into the detector (silently) and on the site's
      *  guitar, starting to listen first if needed; both start once both have loaded. */
+    /** Demo: the guitar's download, 0-1, while a strum waits for it; else null. */
+    soundProgress: sound.progress,
     strum: async (chord: Chord) => {
       if (!demo) return;
       // First, still inside the click: it builds the guitar's AudioContext.

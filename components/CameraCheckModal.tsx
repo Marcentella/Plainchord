@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowCounterClockwiseIcon, CameraIcon, CameraSlashIcon, CheckIcon, CircleNotchIcon, CrosshairIcon, FilmStripIcon, HandIcon, LaptopIcon, LockIcon, MicrophoneIcon, MicrophoneSlashIcon, PauseIcon, PlayIcon, RulerIcon, SlidersHorizontalIcon, WaveformIcon, XIcon } from "@phosphor-icons/react";
 import ChordDiagram, { type FingerMark } from "@/components/ChordDiagram";
+import LoadOutline from "@/components/LoadOutline";
 import CalibrationGuide from "@/components/CalibrationGuide";
 import { CalibrationLoupe, LOUPE_OFF, LOUPE_ZOOMS, useLoupeZoom } from "@/components/CalibrationLoupe";
 import ChordProgressionInput from "@/components/ChordProgressionInput";
@@ -99,6 +100,8 @@ export default function CameraCheckModal({
   );
   // The mic half: each strum is judged by sound, next to the camera's
   // reading from the moment the strum started (fingers are placed first).
+  // Demo: the strum button waiting on the guitar's first download.
+  const [demoPressed, setDemoPressed] = useState<"full" | "lifted" | null>(null);
   const mic = useStrumCheck({
     target: () => chordRef.current,
     onOnset: () => ({ readings: cam.stableReadings, positions: cam.latestPositions(), calibrated: cam.calibrated }),
@@ -548,9 +551,14 @@ export default function CameraCheckModal({
           {demo && chord && (
             <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => void mic.strum(chord)}
-                className="inline-flex items-center gap-2 rounded-lg border border-dashed border-line px-3.5 py-1.5 text-sm transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
+                onClick={() => {
+                  setDemoPressed("full");
+                  void mic.strum(chord);
+                }}
+                aria-busy={demoPressed === "full" && mic.soundProgress !== null}
+                className="relative inline-flex items-center gap-2 rounded-lg border border-dashed border-line px-3.5 py-1.5 text-sm transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
               >
+                <LoadOutline progress={demoPressed === "full" ? mic.soundProgress : null} radius={8} />
                 {t("camera.demoStrum", { chord: formatChord(chord.name, notation) })}
               </button>
               {/* The same chord with its highest fretted string left open, as
@@ -560,10 +568,13 @@ export default function CameraCheckModal({
                 <button
                   onClick={() => {
                     const lifted = chord.frets.findLastIndex((f) => f > 0);
+                    setDemoPressed("lifted");
                     void mic.strum({ ...chord, frets: chord.frets.map((f, s) => (s === lifted ? 0 : f)) });
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg border border-dashed border-line px-3.5 py-1.5 text-sm transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
+                  aria-busy={demoPressed === "lifted" && mic.soundProgress !== null}
+                  className="relative inline-flex items-center gap-2 rounded-lg border border-dashed border-line px-3.5 py-1.5 text-sm transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
                 >
+                  <LoadOutline progress={demoPressed === "lifted" ? mic.soundProgress : null} radius={8} />
                   {t("camera.demoStrumLifted", { chord: formatChord(chord.name, notation) })}
                 </button>
               )}

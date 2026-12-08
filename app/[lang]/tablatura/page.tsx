@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowCounterClockwiseIcon, CaretDownIcon, CircleNotchIcon, EyeIcon, FolderOpenIcon, MicrophoneIcon, PauseIcon, PlayIcon, RepeatIcon, SpeakerHighIcon, SpeakerXIcon, StopIcon, ToolboxIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import LoadOutline from "@/components/LoadOutline";
 import PracticeToolbox from "@/components/PracticeToolbox";
 import { parseTab, MAX_BEATS } from "@/lib/parseTab";
 import { EXAMPLE_TAB, buildExampleTab } from "@/lib/exampleTab";
@@ -634,9 +635,13 @@ export default function Tablatura() {
                 disabled={!effectiveBpm}
                 aria-label={t(isPlaying || isLoading ? "tab.pause" : "tab.play")}
                 aria-busy={isLoading}
-                className="rounded-full border border-line p-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50 disabled:pointer-events-none"
+                className="relative rounded-full border border-line p-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50 disabled:pointer-events-none"
               >
-                {isLoading ? (
+                {/* The first play downloads the guitar: the button's outline fills in. */}
+                <LoadOutline progress={isLoading && audioStatus === "loading" ? audioProgress : null} radius="full" />
+                {isLoading && audioStatus === "loading" ? (
+                  <PlayIcon size={18} className="opacity-40" aria-hidden />
+                ) : isLoading ? (
                   <CircleNotchIcon size={18} className="animate-spin" aria-hidden />
                 ) : isPlaying ? (
                   <PauseIcon size={18} aria-hidden />
@@ -687,7 +692,7 @@ export default function Tablatura() {
               )}
               {!effectiveBpm && <span className="text-xs text-muted">{t("tab.bpmHint")}</span>}
               {isLoading && audioStatus === "loading" && (
-                <span className="text-xs text-muted" role="status">
+                <span className="sr-only" role="status">
                   {t("tab.audioLoading", { percent: String(Math.round(audioProgress * 100)) })}
                 </span>
               )}

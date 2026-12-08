@@ -9,6 +9,7 @@ import ChordNotFound from "@/components/ChordNotFound";
 import ChordProgressionInput from "@/components/ChordProgressionInput";
 import TransitionBadge from "@/components/TransitionBadge";
 import KeySection from "@/components/KeySection";
+import LoadOutline from "@/components/LoadOutline";
 import { PROGRESSION_STORAGE_KEY, allChords, findChord, parseProgression } from "@/lib/chords";
 import { diffTokens } from "@/lib/diffTokens";
 import { transitionDifficulty } from "@/lib/transitionDifficulty";
@@ -104,6 +105,8 @@ export default function ChordLibrary() {
     () => false,
   );
   const playAlong = useChordPlayAlong(playAlongTargets, demo);
+  // Demo panel: the strum button waiting on the guitar's first download.
+  const [demoPressed, setDemoPressed] = useState<string | null>(null);
   // The camera check offers the same chords, once each, in progression order.
   const [cameraOpen, setCameraOpen] = useState(false);
   const cameraChords = useMemo(
@@ -446,9 +449,14 @@ export default function ChordLibrary() {
               {[...new Set([...playAlongTargets.filter((c) => c), ...allChords])].map((chord) => (
                 <button
                   key={chord!.name}
-                  onClick={() => playAlong.strum(chord!)}
-                  className="rounded border border-muted/30 px-2 py-0.5 text-sm hover-fine:border-accent active:scale-[0.97]"
+                  onClick={() => {
+                    setDemoPressed(chord!.name);
+                    void playAlong.strum(chord!);
+                  }}
+                  aria-busy={demoPressed === chord!.name && playAlong.soundProgress !== null}
+                  className="relative rounded border border-muted/30 px-2 py-0.5 text-sm hover-fine:border-accent active:scale-[0.97]"
                 >
+                  <LoadOutline progress={demoPressed === chord!.name ? playAlong.soundProgress : null} radius={4} />
                   {formatChord(chord!.name, notation)}
                 </button>
               ))}

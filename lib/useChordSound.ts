@@ -36,5 +36,8 @@ export function useChordSound() {
     if (await prepare(chords)) start();
   }
 
-  return { play, prepare, start, loading };
+  /** 0-1 while the first click downloads the soundfont, else null (see components/LoadOutline.tsx). */
+  const progress = loading ? audio.progress : null;
+
+  return { play, prepare, start, progress };
 }

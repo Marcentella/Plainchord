@@ -159,6 +159,8 @@ export function useChordPlayAlong(targets: (Chord | undefined)[], demo = false) 
      * site's guitar, starting play-along first if it isn't running. Both wait
      * until the detector and the guitar have loaded, then start together.
      */
+    /** Demo: the guitar's download, 0-1, while a strum waits for it; else null. */
+    soundProgress: sound.progress,
     strum: async (chord: Chord) => {
       if (!demo) return;
       // First, still inside the click: it builds the guitar's AudioContext.
