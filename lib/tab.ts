@@ -52,6 +52,9 @@ export type TabNote = {
   fret: number | null;
   /** [] = plain note. Several can stack: "7b9~" is a bend plus vibrato. */
   techniques: TechniqueSymbol[];
+  /** Left-hand finger as the source wrote it, 1-4 = index..pinky (Guitar
+   *  Pro, MusicXML). lib/fingering.ts assignHands keeps it over its own. */
+  finger?: number;
   /** "7b9" -> fret 7, bendTo 9. Only set when the bend lands on a whole fret
    *  — a Guitar Pro import can carry a quarter-tone bend (see bendAmount)
    *  that has no fret to land on at all. */

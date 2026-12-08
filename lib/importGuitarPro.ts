@@ -339,6 +339,8 @@ export function scoreToTab(score: model.Score): ImportGuitarProResult {
           string: note.string - 1, // alphaTab: 1 = lowest string, same order as ours — just offset by one
           fret: note.isDead ? null : note.fret,
           techniques,
+          // Index to pinky only; a thumb over the neck is left to the hand model.
+          ...(note.leftHandFinger >= model.Fingers.IndexFinger && { finger: note.leftHandFinger }),
           ...(bendTo != null && { bendTo }),
           ...(bendAmount != null && { bendAmount }),
           ...(bendReleasing && { bendReleasing }),

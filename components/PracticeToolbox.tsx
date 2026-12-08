@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { GaugeIcon, MetronomeIcon, RepeatIcon, TimerIcon } from "@phosphor-icons/react";
+import { GaugeIcon, HandIcon, MetronomeIcon, RepeatIcon, TimerIcon } from "@phosphor-icons/react";
 import { useT } from "@/i18n/LocaleProvider";
 
 export type PracticeToolboxProps = {
@@ -18,6 +18,9 @@ export type PracticeToolboxProps = {
   onCountIn: () => void;
   click: boolean;
   onClick: () => void;
+  /** Finger numbers beside every fretted note (lib/chordRow.ts tabFingers). */
+  fingers: boolean;
+  onFingers: () => void;
 };
 
 type Tool = {
@@ -33,8 +36,8 @@ type Tool = {
 };
 
 /**
- * The tab's practice tools (loop, speed, count-in, click) in one place, the
- * same four in both layouts. Toggles, not actions: "on" is an accent ring
+ * The tab's practice tools (loop, speed, count-in, click, finger numbers) in
+ * one place, the same in both layouts. Toggles, not actions: "on" is an accent ring
  * and wash, the same voice as everything else you can switch.
  */
 export default function PracticeToolbox(props: PracticeToolboxProps) {
@@ -62,6 +65,7 @@ export default function PracticeToolbox(props: PracticeToolboxProps) {
       : []),
     { id: "countIn", icon: <TimerIcon size={18} aria-hidden />, label: t("practice.countIn"), on: props.countIn, onPress: props.onCountIn },
     { id: "click", icon: <MetronomeIcon size={18} aria-hidden />, label: t("practice.click"), on: props.click, onPress: props.onClick },
+    { id: "fingers", icon: <HandIcon size={18} aria-hidden />, label: t("practice.fingers"), on: props.fingers, onPress: props.onFingers },
   ];
   const pressable = (tool: Tool) => (tool.id === "speed" ? {} : { "aria-pressed": tool.on });
   if (props.variant === "rail") {

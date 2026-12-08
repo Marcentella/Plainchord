@@ -42,6 +42,11 @@ const COST = {
   fretted: 0.1,
   /** Per string between consecutive beats' average string. */
   stringJump: 0.2,
+  /** Per fret a slide or a hammer-on/pull-off lands away from where it
+   *  leaves the hand: a slide carries the hand with the finger, a legato
+   *  note can't move it at all. High, not infinite: a tab can still ask for
+   *  it (12p5), and the search must find some path. */
+  tied: 5,
 };
 
 type State = { notes: Position[]; hand: number; cost: number; prev: number };
@@ -116,9 +121,12 @@ function averageString(notes: Position[]): number {
   return notes.reduce((sum, n) => sum + n.string, 0) / notes.length;
 }
 
-function transitionCost(from: State, notes: Position[], hand: number): number {
+function transitionCost(from: State, notes: Position[], hand: number, follow?: number): number {
   const shift = Math.abs(hand - from.hand);
-  let cost = COST.shift * shift + (shift > 0 ? COST.shiftStart : 0);
+  let cost =
+    follow === undefined
+      ? COST.shift * shift + (shift > 0 ? COST.shiftStart : 0)
+      : COST.tied * Math.abs(hand - (from.hand + follow));
   if (from.notes.length && notes.length) {
     cost += COST.stringJump * Math.abs(averageString(notes) - averageString(from.notes));
   }
@@ -127,10 +135,12 @@ function transitionCost(from: State, notes: Position[], hand: number): number {
 
 type Candidate = { notes: Position[]; hands: number[] };
 
-/** The cheapest (notes, hand) per beat, given each beat's candidates. */
-function cheapestPath(beats: Candidate[][]): { notes: Position[]; hand: number }[] {
+/** The cheapest (notes, hand) per beat, given each beat's candidates.
+ *  follow[i]: how far beat i is tied to move the hand from beat i-1 (a
+ *  slide's distance, 0 for a hammer-on or pull-off), if it is. */
+function cheapestPath(beats: Candidate[][], follow: (number | undefined)[] = []): { notes: Position[]; hand: number }[] {
   const layers: State[][] = [];
-  for (const candidates of beats) {
+  for (const [b, candidates] of beats.entries()) {
     const before = layers.at(-1);
     const layer: State[] = [];
     for (const { notes, hands } of candidates) {
@@ -141,7 +151,7 @@ function cheapestPath(beats: Candidate[][]): { notes: Position[]; hand: number }
         if (before) {
           cost = Infinity;
           before.forEach((from, i) => {
-            const c = from.cost + transitionCost(from, notes, hand) + own;
+            const c = from.cost + transitionCost(from, notes, hand, follow[b]) + own;
             if (c < cost) {
               cost = c;
               prev = i;
@@ -178,6 +188,17 @@ export function assignFingering(beats: number[][], options: FingeringOptions = {
     ),
   ).map((s) => s.notes);
 }
+
+/** A note as the tab has it, for assignHands. */
+export type HandNote = Position & {
+  /** 1-4, written by the source (Guitar Pro, MusicXML): it wins. */
+  finger?: number;
+  /** Reached from the previous beat's note on this string: by a slide
+   *  from that fret (the finger travels, and the hand with it), or by
+   *  hammer-on/pull-off (the hand stays). */
+  slideFrom?: number;
+  legato?: boolean;
+};
 
 /** Where the hand sits for one beat, and the finger on each of its notes. */
 export type HandBeat = {
@@ -236,13 +257,30 @@ function fingersFor(notes: Position[], hand: number): number[] {
  * strings: two parts on one staff, or an unmarked tap) isn't forced into one
  * shape. The hand takes the most notes it can reach (the search picks which
  * group, by what comes before and after); the rest get a null finger.
+ *
+ * A written finger sets the hand (finger 3 on fret 7: index on 5) and is
+ * kept as written. A slide keeps its finger (not the pinky), the hand
+ * moving with it; a hammer-on or pull-off is played without moving the hand.
  */
-export function assignHands(beats: Position[][], options: Pick<FingeringOptions, "maxFret"> = {}): HandBeat[] {
+export function assignHands(beats: HandNote[][], options: Pick<FingeringOptions, "maxFret"> = {}): HandBeat[] {
   const maxFret = options.maxFret ?? DEFAULT_MAX_FRET;
-  const candidate = (notes: Position[]): Candidate => {
+  const candidate = (notes: HandNote[]): Candidate => {
     const frets = frettedFrets(notes);
-    return { notes, hands: frets.length >= 2 ? [Math.min(...frets)] : handPositions(notes, maxFret) };
+    const written = notes.find((n) => n.fret > 0 && n.finger);
+    // ponytail: the first written finger decides; a source whose fingers
+    // disagree within one beat (two index fingers a fret apart) is ignored.
+    if (written) return { notes, hands: [Math.max(1, written.fret - written.finger! + 1)] };
+    const hands = frets.length >= 2 ? [Math.min(...frets)] : handPositions(notes, maxFret);
+    // The pinky rarely slides: a sliding note goes to index, middle or ring.
+    const slid = notes.find((n) => n.slideFrom !== undefined && n.fret > 0);
+    const unpinky = slid ? hands.filter((h) => slid.fret - h <= 2) : [];
+    return { notes, hands: unpinky.length ? unpinky : hands };
   };
+  const follow = beats.map((notes) => {
+    const slid = notes.find((n) => n.slideFrom !== undefined && n.slideFrom > 0 && n.fret > 0);
+    if (slid) return slid.fret - slid.slideFrom!;
+    return notes.some((n) => n.legato) ? 0 : undefined;
+  });
   const chosen = cheapestPath(
     beats.map((notes) => {
       const frets = frettedFrets(notes);
@@ -251,9 +289,13 @@ export function assignHands(beats: Position[][], options: Pick<FingeringOptions,
       const most = Math.max(...groups.map((g) => frettedFrets(g).length));
       return groups.filter((g) => frettedFrets(g).length === most).map(candidate);
     }),
+    follow,
   );
   return chosen.map(({ notes, hand }, i) => {
     const fingers = fingersFor(notes, hand);
-    return { hand, fingers: beats[i].map((n) => (notes.includes(n) ? fingers[notes.indexOf(n)] : null)) };
+    return {
+      hand,
+      fingers: beats[i].map((n) => (notes.includes(n) ? (n.fret > 0 && n.finger) || fingers[notes.indexOf(n)] : null)),
+    };
   });
 }

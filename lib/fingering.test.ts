@@ -142,3 +142,24 @@ test("assignHands: a beat no hand spans keeps the notes it can reach, the rest o
   assert.deepEqual(result.map((h) => h.fingers[1]), [null, null, null]);
   assert.ok(result.every((h) => h.fingers[0]! >= 1));
 });
+
+test("assignHands: a hammer-on or pull-off never moves the hand; the shift waits for a picked note", () => {
+  // 5h7 8h10: untied, the hand moves on the hammer-on to 10.
+  assert.deepEqual(hands(line(3, [5, 7, 8, 10])), [5, 5, 5, 6]);
+  const tied = assignHands([[{ string: 3, fret: 5 }], [{ string: 3, fret: 7, legato: true }], [{ string: 3, fret: 8 }], [{ string: 3, fret: 10, legato: true }]]);
+  assert.deepEqual(tied.map((h) => h.hand), [5, 5, 6, 6]);
+});
+
+test("assignHands: a slide keeps its finger, not the pinky, and the hand travels with it", () => {
+  const slide = assignHands([[{ string: 3, fret: 5 }], [{ string: 3, fret: 7, slideFrom: 5 }], [{ string: 3, fret: 9, slideFrom: 7 }]]);
+  assert.deepEqual(slide.map((h) => [h.hand, h.fingers[0]]), [[3, 3], [5, 3], [7, 3]]);
+});
+
+test("assignHands: a finger written in the source wins and sets the hand", () => {
+  // Unwritten, fret 5 then 7 sit low in IV (middle, pinky); the file says index on 5.
+  assert.deepEqual(assignHands(line(3, [5, 7])).map((h) => [h.hand, h.fingers[0]]), [[4, 2], [4, 4]]);
+  const written = assignHands([[{ string: 3, fret: 5, finger: 1 }], [{ string: 3, fret: 7 }]]);
+  assert.deepEqual(written.map((h) => [h.hand, h.fingers[0]]), [[5, 1], [5, 3]]);
+  // Kept as written even where the hand model would pick another finger.
+  assert.deepEqual(assignHands([[{ string: 2, fret: 2, finger: 2 }, { string: 3, fret: 2, finger: 1 }]])[0].fingers, [2, 1]);
+});

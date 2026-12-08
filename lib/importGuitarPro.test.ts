@@ -438,3 +438,11 @@ test("a long notation-only file is placed in well under a second", async () => {
   assert.equal(result.tab.beats.length, 600);
   assert.ok(ms < 1000, `took ${Math.round(ms)} ms`);
 });
+
+test("left-hand fingering is kept, index to pinky; the thumb is left to the hand model", () => {
+  // alphaTex counts from the thumb: lf 2 = index, lf 5 = pinky, lf 1 = thumb.
+  const result = scoreToTab(scoreFromTex("3.1 { lf 2 } 5.1 { lf 5 } 7.1 { lf 1 } 8.1"));
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.tab.beats.map((b) => b.notes[0].finger), [1, 4, undefined, undefined]);
+});

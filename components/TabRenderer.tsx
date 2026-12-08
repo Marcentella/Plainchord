@@ -22,7 +22,7 @@ import TechniquePopup from "@/components/TechniquePopup";
 import ChordDiagram from "@/components/ChordDiagram";
 import TransitionBadge from "@/components/TransitionBadge";
 import NeckMap from "@/components/NeckMap";
-import { chordRow, passageWindows, roman, type RowLabel } from "@/lib/chordRow";
+import { OUT_OF_REACH, chordRow, passageWindows, roman, tabFingers, type RowLabel } from "@/lib/chordRow";
 import { transitionDifficulty } from "@/lib/transitionDifficulty";
 import { formatChord } from "@/lib/notation";
 import { useNotation } from "@/lib/useNotation";
@@ -450,8 +450,11 @@ export default function TabRenderer({
   playing = false,
   loop = null,
   onLoopChange,
+  fingers: showFingers = false,
 }: {
   tab: Tab;
+  /** Finger numbers beside every fretted note, small, at its lower right. */
+  fingers?: boolean;
   ref?: Ref<TabRendererHandle>;
   /** The practice loop's notes (inclusive), tinted behind the notation. */
   loop?: LoopSpan | null;
@@ -474,6 +477,7 @@ export default function TabRenderer({
   // The row above the bars: chord names, or hand positions where there's no
   // chord (lib/chordRow.ts). Computed from the notes, whatever the source.
   const labels = useMemo(() => chordRow(tab), [tab]);
+  const fingers = useMemo(() => (showFingers ? tabFingers(tab) : null), [tab, showFingers]);
   const [selected, setSelected] = useState<Selected | null>(null);
   // True while the popup is fading out but still mounted. `selected` itself
   // can't just go straight to null on close — TechniquePopup needs to stay
@@ -1561,7 +1565,7 @@ export default function TabRenderer({
                 />
               );
 
-              const noteEls = beat.notes.map((note) => {
+              const noteEls = beat.notes.map((note, noteIdx) => {
                 const y = topOffset + (5 - note.string) * STRING_GAP;
                 const connecting = note.techniques.find((tech) => CONNECTING_TECHNIQUES.includes(tech));
                 // A slide down reads "\", not "/": compared with the last note
@@ -1587,6 +1591,15 @@ export default function TabRenderer({
                 // legibility. Any harmonic type (see HARMONIC_LABELS), not
                 // just pinch harmonics.
                 const harmonicLabel = harmonicNoteLabel(note);
+                const finger = fingers?.[beat.position]?.[noteIdx];
+                // Spoken with the note when finger numbers are on: "8, meñique".
+                const fingerName =
+                  finger === OUT_OF_REACH
+                    ? t("tab.fingerOutOfReach")
+                    : finger
+                      ? t(`tab.finger${finger}` as "tab.finger1")
+                      : null;
+                const spoken = (label: string) => (fingerName ? t("tab.fingerLabel", { note: label, finger: fingerName }) : label);
                 const hasAccent = note.techniques.includes(">");
                 // The exact same string the <text> below renders (connector
                 // prefix + label) — the cutout has to cover precisely this,
@@ -1668,12 +1681,26 @@ export default function TabRenderer({
                       textAnchor="middle"
                       fontSize={12}
                       fill={interactive ? "var(--accent)" : "var(--foreground)"}
-                      {...(interactive ? popupTrigger(digitPopupNote(note), `${barIdx}-${colIdx}-${note.string}`) : {})}
+                      {...(interactive
+                        ? {
+                            ...popupTrigger(digitPopupNote(note), `${barIdx}-${colIdx}-${note.string}`),
+                            "aria-label": spoken(noteAriaLabel(digitPopupNote(note), t, locale)),
+                          }
+                        : fingerName && { role: "img", "aria-label": spoken(note.fret === null ? t("tab.deadNoteLabel") : String(note.fret)) })}
                     >
                       {/* Touches the fret number directly, same size, same as the plain-text source ("5h7", "/12") — no gap, no size mismatch. */}
                       {connectorLabel && <tspan>{connectorLabel}</tspan>}
                       {label}
                     </text>
+                    {fingerName && (
+                      // Below the string line, clear of the accent chevron
+                      // and the bend arrow, which both sit at or above it.
+                      // A dash where no hand reaches the note, the reason on hover.
+                      <text x={x + cutoutWidth / 2 + 1} y={y + 11} fontSize={9} fontWeight={600} fill="var(--muted)" aria-hidden>
+                        {finger === OUT_OF_REACH ? <title>{fingerName}</title> : null}
+                        {finger === OUT_OF_REACH ? "–" : finger}
+                      </text>
+                    )}
                   </g>
                 );
               });

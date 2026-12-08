@@ -1,8 +1,8 @@
 // Relative imports only: exercised directly by `node --test`.
 import type { Chord } from "./chords.ts";
 import { nameChords } from "./chordName.ts";
-import { assignHands, type Position } from "./fingering.ts";
-import type { Tab } from "./tab.ts";
+import { assignHands, type HandNote, type Position } from "./fingering.ts";
+import type { Tab, TabNote } from "./tab.ts";
 
 /**
  * The row above the tab: what the hand is doing, beat range by beat range.
@@ -16,12 +16,40 @@ export type RowLabel =
   | { kind: "position"; from: number; to: number; hand: number };
 
 const notesOf = (frets: number[]): Position[] => frets.flatMap((fret, string) => (fret < 0 ? [] : [{ string, fret }]));
-/** What the fretting hand plays each beat. Dead notes (no fret) and
- *  tapped ones (the picking hand's) are left out. */
-const tabPositions = (tab: Tab): Position[][] =>
-  tab.beats.map((b) =>
-    b.notes.flatMap((n) => (n.fret === null || n.techniques.includes("T") ? [] : [{ string: n.string, fret: n.fret }])),
+/** Notes the fretting hand plays: not dead (no fret), not tapped (the
+ *  picking hand's). */
+const fretted = (n: TabNote) => n.fret !== null && !n.techniques.includes("T");
+
+/** What the fretting hand plays each beat, with the source's written
+ *  fingers and what ties a note to the previous beat's on its string. */
+function tabPositions(tab: Tab): HandNote[][] {
+  return tab.beats.map((b, i) =>
+    b.notes.filter(fretted).map((n) => {
+      const note: HandNote = { string: n.string, fret: n.fret!, ...(n.finger && { finger: n.finger }) };
+      // Only from the beat right before: a "/7" sliding in from nowhere, or
+      // a slide-out tag on its origin, has no note to tie to.
+      const from = tab.beats[i - 1]?.notes.find((p) => p.string === n.string && fretted(p))?.fret;
+      if (from != null && n.techniques.includes("/")) note.slideFrom = from;
+      else if (from != null && n.techniques.some((t) => t === "h" || t === "p")) note.legato = true;
+      return note;
+    }),
   );
+}
+
+/** A note no hand position reaches together with the rest of its beat
+ *  (see assignHands): two parts written on one staff. */
+export const OUT_OF_REACH = -1;
+
+/** Each note's finger, aligned with tab.beats[i].notes: 0 = open string,
+ *  1-4 = index..pinky, OUT_OF_REACH, or null when the fretting hand doesn't
+ *  play it (a dead or tapped note). */
+export function tabFingers(tab: Tab): (number | null)[][] {
+  const hands = assignHands(tabPositions(tab));
+  return tab.beats.map((b, i) => {
+    let k = 0;
+    return b.notes.map((n) => (fretted(n) ? (hands[i].fingers[k++] ?? OUT_OF_REACH) : null));
+  });
+}
 
 export function chordRow(tab: Tab): RowLabel[] {
   const chords: RowLabel[] = nameChords(tab).map(({ name, frets, from, to }) => {
@@ -91,7 +119,7 @@ export function passageWindows(tab: Tab, from: number, to: number): HandWindow[]
       else if (p.fret === 0) {
         if (!w.open.includes(p.string)) w.open.push(p.string);
       } else if (!w.spots.some((s) => s.string === p.string && s.fret === p.fret)) {
-        w.spots.push({ ...p, finger });
+        w.spots.push({ string: p.string, fret: p.fret, finger });
       }
     });
   }

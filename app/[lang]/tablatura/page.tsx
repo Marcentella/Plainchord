@@ -122,6 +122,7 @@ export default function Tablatura() {
   const [loopTouched, setLoopTouched] = useState(false);
   const [countIn, setCountIn] = useState(false);
   const [click, setClick] = useState(false);
+  const [fingers, setFingers] = useState(false);
   // The toolbox row's disclosure, below the wide-screen breakpoint.
   const [toolsOpen, setToolsOpen] = useState(false);
   // Audio-to-tab ("escuchar y escribir") is an experiment now, not a
@@ -388,6 +389,8 @@ export default function Tablatura() {
     onCountIn: () => setCountIn((on) => !on),
     click,
     onClick: () => setClick((on) => !on),
+    fingers,
+    onFingers: () => setFingers((on) => !on),
   };
 
   // Spacebar toggles play/pause while following along — same gate as the
@@ -788,6 +791,7 @@ export default function Tablatura() {
                 tab={state.tab}
                 onSeek={handleSeek}
                 playing={isPlaying}
+                fingers={fingers}
                 loop={loop}
                 onLoopChange={(next) => {
                   setLoop(next);
