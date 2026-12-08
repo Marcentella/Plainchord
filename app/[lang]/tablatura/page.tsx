@@ -13,7 +13,8 @@ import type { Tab } from "@/lib/tab";
 import TabRenderer, { type TabRendererHandle } from "@/components/TabRenderer";
 import TabHistoryMenu from "@/components/TabHistoryMenu";
 import RecordTabModal from "@/components/RecordTabModal";
-import { listTabHistory, saveTabToHistory, deleteTabFromHistory, type TabHistoryEntry } from "@/lib/tabHistory";
+import { listTabHistory, saveTabToHistory, deleteTabFromHistory, renameTabInHistory, type TabHistoryEntry } from "@/lib/tabHistory";
+import EditableTitle from "@/components/EditableTitle";
 import { usePlayhead } from "@/lib/usePlayhead";
 import { compareBeats, type BeatLocation, type LoopSpan } from "@/lib/playhead";
 import { groupIntoBars } from "@/lib/groupIntoBars";
@@ -216,9 +217,19 @@ export default function Tablatura() {
       .catch(() => {});
   }
 
-  function showGenerated(chords: Chord[], options: GenerateOptions) {
-    const title = chords.map((chord) => formatChord(chord.name, currentNotation())).join(" – ");
-    showTab(generateTab(chords, options, title), []);
+  // `title`: a feel or extra switched in place keeps the tab's current name
+  // (renamed or not); a new progression is named after its chords.
+  function showGenerated(chords: Chord[], options: GenerateOptions, title?: string) {
+    const name = title ?? chords.map((chord) => formatChord(chord.name, currentNotation())).join(" – ");
+    showTab(generateTab(chords, options, name), []);
+  }
+
+  function renameTab(title: string | undefined) {
+    if (state.kind !== "ok") return;
+    renameTabInHistory(state.tab, title)
+      .then(refreshHistory)
+      .catch(() => {});
+    setState({ ...state, tab: { ...state.tab, title } });
   }
 
   // An original exercise (lib/exampleTab.ts), for whoever arrives without a
@@ -547,9 +558,7 @@ export default function Tablatura() {
             ) : (
               state.kind === "ok" && (
                 <div className="min-w-0">
-                  <h2 className="text-2xl font-semibold leading-tight">
-                    {state.tab.title ?? t("tab.untitled")}
-                  </h2>
+                  <EditableTitle title={state.tab.title} placeholder={t("tab.untitled")} editLabel={t("tab.editTitle")} onRename={renameTab} />
                   {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
                   {generated && (
                     // Feel, then the extras that feel offers (lib/generateTab.ts), each regenerating in place.
@@ -557,7 +566,7 @@ export default function Tablatura() {
                       <select
                         aria-label={t("tab.feel")}
                         value={generated.options.feel}
-                        onChange={(e) => showGenerated(generated.chords, feelOptions(e.target.value as Feel))}
+                        onChange={(e) => showGenerated(generated.chords, feelOptions(e.target.value as Feel), state.tab.title)}
                         className="rounded-lg border border-line bg-background px-2.5 py-1 text-foreground transition hover-fine:border-accent"
                       >
                         {FEEL_ORDER.map((feel) => (
@@ -572,7 +581,7 @@ export default function Tablatura() {
                           type="button"
                           aria-pressed={generated.options[extra]}
                           title={t(`tab.extra.${extra}Hint`)}
-                          onClick={() => showGenerated(generated.chords, { ...generated.options, [extra]: !generated.options[extra] })}
+                          onClick={() => showGenerated(generated.chords, { ...generated.options, [extra]: !generated.options[extra] }, state.tab.title)}
                           className={`rounded-lg border px-2.5 py-1 touch-manipulation select-none transition-colors duration-[160ms] ${
                             generated.options[extra] ? "border-accent text-foreground" : "border-line text-muted hover-fine:text-foreground"
                           }`}

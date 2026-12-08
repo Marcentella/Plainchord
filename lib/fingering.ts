@@ -125,20 +125,16 @@ function transitionCost(from: State, notes: Position[], hand: number): number {
   return cost;
 }
 
-/**
- * One list of MIDI pitches per beat (simultaneous notes together, [] for a
- * rest) in, the cheapest string/fret for each out, aligned beat for beat.
- */
-export function assignFingering(beats: number[][], options: FingeringOptions = {}): Position[][] {
-  const tuning = options.tuning ?? STANDARD_TUNING;
-  const maxFret = options.maxFret ?? DEFAULT_MAX_FRET;
+type Candidate = { notes: Position[]; hands: number[] };
 
+/** The cheapest (notes, hand) per beat, given each beat's candidates. */
+function cheapestPath(beats: Candidate[][]): { notes: Position[]; hand: number }[] {
   const layers: State[][] = [];
-  for (const pitches of beats) {
+  for (const candidates of beats) {
     const before = layers.at(-1);
     const layer: State[] = [];
-    for (const notes of candidatesFor(pitches, tuning, maxFret)) {
-      for (const hand of handPositions(notes, maxFret)) {
+    for (const { notes, hands } of candidates) {
+      for (const hand of hands) {
         const own = ownCost(notes, hand);
         let cost = own;
         let prev = -1;
@@ -161,10 +157,103 @@ export function assignFingering(beats: number[][], options: FingeringOptions = {
   if (!layers.length) return [];
   const last = layers[layers.length - 1];
   let i = last.reduce((best, s, j) => (s.cost < last[best].cost ? j : best), 0);
-  const result: Position[][] = [];
+  const result: { notes: Position[]; hand: number }[] = [];
   for (let b = layers.length - 1; b >= 0; b--) {
-    result[b] = layers[b][i].notes;
+    result[b] = layers[b][i];
     i = layers[b][i].prev;
   }
   return result;
+}
+
+/**
+ * One list of MIDI pitches per beat (simultaneous notes together, [] for a
+ * rest) in, the cheapest string/fret for each out, aligned beat for beat.
+ */
+export function assignFingering(beats: number[][], options: FingeringOptions = {}): Position[][] {
+  const tuning = options.tuning ?? STANDARD_TUNING;
+  const maxFret = options.maxFret ?? DEFAULT_MAX_FRET;
+  return cheapestPath(
+    beats.map((pitches) =>
+      candidatesFor(pitches, tuning, maxFret).map((notes) => ({ notes, hands: handPositions(notes, maxFret) })),
+    ),
+  ).map((s) => s.notes);
+}
+
+/** Where the hand sits for one beat, and the finger on each of its notes. */
+export type HandBeat = {
+  /** Fret under the index finger (the position: 5 = "V"). */
+  hand: number;
+  /** Aligned with the beat's notes: 0 = open string, 1-4 = index..pinky,
+   *  null = out of the hand's reach (see assignHands). */
+  fingers: (number | null)[];
+};
+
+/**
+ * Fingers from the hand position: one finger per fret (index on `hand`,
+ * pinky on hand+3, and on hand+4 as a stretch). Notes are taken low fret
+ * first, low string first on a tie, and a finger can't sit behind one
+ * already placed: three notes on fret 2 (an A chord) take 1-2-3, not 1-1-1.
+ * More than four fingers needed means a barre: the index lies across every
+ * note on the hand's fret (F). Still more than four, and every fret pressed
+ * on several strings is barred by one finger (B: the ring finger across D,
+ * G and B).
+ */
+function fingersFor(notes: Position[], hand: number): number[] {
+  const order = notes
+    .map((_, i) => i)
+    .filter((i) => notes[i].fret > 0)
+    .sort((a, b) => notes[a].fret - notes[b].fret || notes[a].string - notes[b].string);
+  const place = (barre: "none" | "index" | "all") => {
+    const fingers = notes.map(() => 0);
+    let prev = 0;
+    let prevFret = 0;
+    for (const i of order) {
+      const { fret } = notes[i];
+      const own = Math.min(4, Math.max(1, fret - hand + 1));
+      if (barre !== "none" && fret === hand) fingers[i] = 1;
+      else if (barre === "all" && fret === prevFret) fingers[i] = prev;
+      else fingers[i] = Math.max(own, prev + 1);
+      prev = fingers[i];
+      prevFret = fret;
+    }
+    return fingers;
+  };
+  // ponytail: a shape that needs five fingers even then is clamped to the
+  // pinky; real tabs with these (thumb over the neck, tapping) are rare.
+  const fits = (fingers: number[]) => Math.max(0, ...fingers) <= 4;
+  const best = [place("none"), place("index")].find(fits) ?? place("all");
+  return best.map((f) => Math.min(f, 4));
+}
+
+/**
+ * For a tab, where the notes already sit on the neck: only the hand is
+ * left to choose. Same search as assignFingering, with one candidate per
+ * beat (the tab's own notes). A chord shape anchors the index on its lowest
+ * fret, where a chord chart puts it; single notes may sit anywhere the hand
+ * reaches them, so a run like 5-7-8 stays in position V.
+ *
+ * A beat no hand can span (an octave written 15 over 8 on neighbouring
+ * strings: two parts on one staff, or an unmarked tap) isn't forced into one
+ * shape. The hand takes the most notes it can reach (the search picks which
+ * group, by what comes before and after); the rest get a null finger.
+ */
+export function assignHands(beats: Position[][], options: Pick<FingeringOptions, "maxFret"> = {}): HandBeat[] {
+  const maxFret = options.maxFret ?? DEFAULT_MAX_FRET;
+  const candidate = (notes: Position[]): Candidate => {
+    const frets = frettedFrets(notes);
+    return { notes, hands: frets.length >= 2 ? [Math.min(...frets)] : handPositions(notes, maxFret) };
+  };
+  const chosen = cheapestPath(
+    beats.map((notes) => {
+      const frets = frettedFrets(notes);
+      if (!frets.length || Math.max(...frets) - Math.min(...frets) <= STRETCH) return [candidate(notes)];
+      const groups = [...new Set(frets)].map((low) => notes.filter((n) => n.fret === 0 || (n.fret >= low && n.fret <= low + STRETCH)));
+      const most = Math.max(...groups.map((g) => frettedFrets(g).length));
+      return groups.filter((g) => frettedFrets(g).length === most).map(candidate);
+    }),
+  );
+  return chosen.map(({ notes, hand }, i) => {
+    const fingers = fingersFor(notes, hand);
+    return { hand, fingers: beats[i].map((n) => (notes.includes(n) ? fingers[notes.indexOf(n)] : null)) };
+  });
 }

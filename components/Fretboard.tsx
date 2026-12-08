@@ -33,8 +33,9 @@ export function baseFret(frets: number[]): number {
   return Math.max(...frets) > FRETBOARD.FRETS ? Math.min(...pressed) : 1;
 }
 
-export function FretboardGrid({ hideString, nut = true }: { hideString?: number; nut?: boolean } = {}) {
-  const { STRING_X, NUT_Y, FRET_H, FRETS } = FRETBOARD;
+/** `frets`: how many fret rows to draw (the neck map adds a fifth for a stretch). */
+export function FretboardGrid({ hideString, nut = true, frets: FRETS = FRETBOARD.FRETS }: { hideString?: number; nut?: boolean; frets?: number } = {}) {
+  const { STRING_X, NUT_Y, FRET_H } = FRETBOARD;
   return (
     <>
       {STRING_X.map((x, i) =>

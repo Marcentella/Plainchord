@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { TabNote } from "@/lib/tab";
 import { allGlossaryEntries } from "@/lib/glossary";
 import GlossaryEntryDetail from "@/components/GlossaryEntryDetail";
@@ -19,8 +19,12 @@ export default function TechniquePopup({
   onExited,
   onMouseEnter,
   onMouseLeave,
+  children,
 }: {
-  note: TabNote;
+  /** The glossary entries for this note's techniques are the content… */
+  note?: TabNote;
+  /** …unless other content is given instead (the chord row's diagrams). */
+  children?: ReactNode;
   /** Viewport coordinates of the note that opened this popup (its own top and bottom, for flipping above when there's no room below). */
   anchor: { x: number; top: number; bottom: number };
   /** True while fading out — still mounted, opacity animating to 0. */
@@ -76,11 +80,11 @@ export default function TechniquePopup({
 
   // A note can carry more than one technique tag at once (a bend that also
   // has vibrato) — show every matching entry, in the order they were parsed.
-  const entries = note.techniques
+  const entries = (note?.techniques ?? [])
     .map((symbol) => allGlossaryEntries.find((e) => e.symbol === symbol))
     .filter((e): e is NonNullable<typeof e> => e != null);
 
-  if (entries.length === 0) return null;
+  if (!children && entries.length === 0) return null;
 
   const viewportW = typeof window !== "undefined" ? window.innerWidth : POPUP_WIDTH;
   const viewportH = typeof window !== "undefined" ? window.innerHeight : anchor.bottom + 400;
@@ -142,9 +146,8 @@ export default function TechniquePopup({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {entries.map((entry, i) => (
-        <GlossaryEntryDetail key={`${entry.symbol}-${i}`} entry={entry} />
-      ))}
+      {children ??
+        entries.map((entry, i) => <GlossaryEntryDetail key={`${entry.symbol}-${i}`} entry={entry} />)}
     </div>
   );
 }

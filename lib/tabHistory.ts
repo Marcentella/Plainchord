@@ -114,6 +114,22 @@ export async function saveTabToHistory(tab: Tab): Promise<void> {
   }
 }
 
+/**
+ * Renames a saved tab where it is: same entry, same place in the list. A
+ * save would add the renamed tab as a new entry (entries are matched by
+ * content), leaving the old name behind.
+ */
+export async function renameTabInHistory(tab: Tab, title: string | undefined): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(STORE_NAME, "readwrite");
+  const store = tx.objectStore(STORE_NAME);
+  const all = (await promisifyRequest(store.getAll())) as TabHistoryEntry[];
+  const ids = duplicateIds(all, tab);
+  for (const entry of all) if (ids.includes(entry.id)) store.put({ ...entry, tab: { ...entry.tab, title } });
+  await promisifyTx(tx);
+  db.close();
+}
+
 export async function deleteTabFromHistory(id: string): Promise<void> {
   const db = await openDb();
   const tx = db.transaction(STORE_NAME, "readwrite");

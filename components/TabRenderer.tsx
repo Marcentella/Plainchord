@@ -3,6 +3,7 @@
 import {
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -18,6 +19,13 @@ import { allGlossaryEntries, localizedEntry } from "@/lib/glossary";
 import { compareBeats, type BeatLocation, type LoopSpan } from "@/lib/playhead";
 import { usePrefersReducedMotion } from "@/lib/usePrefersReducedMotion";
 import TechniquePopup from "@/components/TechniquePopup";
+import ChordDiagram from "@/components/ChordDiagram";
+import TransitionBadge from "@/components/TransitionBadge";
+import NeckMap from "@/components/NeckMap";
+import { chordRow, passageWindows, roman, type RowLabel } from "@/lib/chordRow";
+import { transitionDifficulty } from "@/lib/transitionDifficulty";
+import { formatChord } from "@/lib/notation";
+import { useNotation } from "@/lib/useNotation";
 import { useT } from "@/i18n/LocaleProvider";
 import { useLocale } from "@/i18n/useLocale";
 import type { TFunction } from "@/i18n/t";
@@ -338,8 +346,11 @@ function noteAriaLabel(note: TabNote, t: TFunction, locale: Locale): string {
   return names.length ? `${label} — ${names.join(", ")}` : label;
 }
 
-type Selected = {
-  note: TabNote;
+/** What a popup shows: a note's techniques, or a chord in the row above the
+ *  bars (its index in chordRow(tab)). */
+type PopupContent = { note: TabNote; label?: undefined } | { label: number; note?: undefined };
+
+type Selected = PopupContent & {
   anchor: { x: number; top: number; bottom: number };
   // Hover is a lightweight peek and closes itself on mouse-leave; a click
   // or keyboard-open is deliberate and needs an explicit dismissal
@@ -459,6 +470,10 @@ export default function TabRenderer({
   const t = useT();
   const locale = useLocale();
   const bars = groupIntoBars(tab.beats);
+  const notation = useNotation();
+  // The row above the bars: chord names, or hand positions where there's no
+  // chord (lib/chordRow.ts). Computed from the notes, whatever the source.
+  const labels = useMemo(() => chordRow(tab), [tab]);
   const [selected, setSelected] = useState<Selected | null>(null);
   // True while the popup is fading out but still mounted. `selected` itself
   // can't just go straight to null on close — TechniquePopup needs to stay
@@ -559,13 +574,28 @@ export default function TabRenderer({
   // it as a plain closed-over value would pin it to whatever `bars` was on
   // the very first render, going stale the moment a new tab changes it.
   const barsRef = useRef(bars);
+  // The row's labels, for the playhead to light the one it's in — mirrored
+  // and highlighted imperatively, the same way as the playhead itself.
+  const labelsRef = useRef<RowLabel[]>(labels);
+  const activeLabel = useRef<number | null>(null);
   // Keeps both refs current without writing to them during render — runs
   // after every commit instead (same pattern as lib/usePlayhead.ts's own
   // barsRef).
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
     barsRef.current = bars;
+    labelsRef.current = labels;
   });
+
+  function highlightLabel(location: BeatLocation | null) {
+    const position = location ? barsRef.current[location.barIdx]?.[location.colIdx]?.position : undefined;
+    const index = position === undefined ? -1 : labelsRef.current.findIndex((l) => l.from <= position && position < l.to);
+    if (index === activeLabel.current) return;
+    const el = (i: number) => wrapperRef.current?.querySelector(`[data-label="${i}"]`);
+    if (activeLabel.current !== null) el(activeLabel.current)?.removeAttribute("data-active");
+    activeLabel.current = index < 0 ? null : index;
+    if (index >= 0) el(index)?.setAttribute("data-active", "");
+  }
 
   // Autoscroll follows the playhead until the user scrolls by hand (wheel,
   // touch drag, scroll keys) — then it lets go and shows the "Auto-scroll"
@@ -735,7 +765,9 @@ export default function TabRenderer({
   function handleLoopDragStart(e: ReactPointerEvent, which: "start" | "end") {
     e.stopPropagation();
     e.preventDefault(); // no text selection or native drag while the handle moves
-    const container = (e.currentTarget as SVGElement).ownerSVGElement?.parentElement;
+    // The whole renderer, not the handle's own bar: each bar sits in its own
+    // wrapper (with its chord row), and the drag must reach every bar.
+    const container = (e.currentTarget as Element).closest(".tab-renderer");
     if (!container) return;
     const pointerId = e.pointerId;
     const onMove = (event: PointerEvent) => {
@@ -821,7 +853,7 @@ export default function TabRenderer({
     // seeking back to this exact spot before the page's own handler even
     // runs. Blurring whatever's focused right after a seek commits means
     // there's nothing left to catch that later keypress — same fix applied
-    // in openFrom below for the same reason.
+    // in openPopup below for the same reason.
     (document.activeElement as HTMLElement | SVGElement | null)?.blur?.();
   }
 
@@ -872,6 +904,7 @@ export default function TabRenderer({
           overlay.style.setProperty("opacity", "0");
           activeBarRef.current = null;
           currentLocationRef.current = null;
+          highlightLabel(null);
           updateRailFill(-1, 0);
           hideRailThumb();
           playheadCreepRef.current?.style.setProperty("transform", "translateX(0px)");
@@ -899,6 +932,7 @@ export default function TabRenderer({
         if (followRef.current && location.barIdx !== activeBarRef.current) scrollToBar(location.barIdx);
         activeBarRef.current = location.barIdx;
         currentLocationRef.current = location;
+        highlightLabel(location);
         const fraction = committedRailFraction(location.barIdx, location.colIdx);
         updateRailFill(location.barIdx, fraction);
         positionRailThumb(location.barIdx, fraction);
@@ -938,29 +972,30 @@ export default function TabRenderer({
 
   useEffect(() => cancelHoverClose, []);
 
-  // Everything that makes an SVG mark open `note`'s popup — shared by the
-  // digit, the bend arrow and the vibrato mark. Hover only on a real mouse;
-  // a hover-opened popup closes itself on leave (scheduled, so the pointer
-  // can still reach the popup to read or scroll it — its own onMouseEnter
-  // cancels that). Click/keyboard-opened ones need Escape or an outside click.
-  function popupTrigger(note: TabNote, triggerId: string) {
+  // Everything that makes a mark open a popup — shared by the digit, the
+  // bend arrow, the vibrato mark and the chord names above the bars. Hover
+  // only on a real mouse; a hover-opened popup closes itself on leave
+  // (scheduled, so the pointer can still reach the popup to read or scroll
+  // it — its own onMouseEnter cancels that). Click/keyboard-opened ones need
+  // Escape or an outside click.
+  function triggerProps(ariaLabel: string, triggerId: string, what: PopupContent) {
     return {
       role: "button",
       tabIndex: 0,
-      "aria-label": noteAriaLabel(note, t, locale),
+      "aria-label": ariaLabel,
       style: { cursor: "pointer" },
-      onClick: (e: ReactMouseEvent<SVGGraphicsElement>) => openFrom(note, e.currentTarget, "click", triggerId),
-      onKeyDown: (e: ReactKeyboardEvent<SVGGraphicsElement>) => {
+      onClick: (e: ReactMouseEvent<Element>) => openPopup(what, e.currentTarget, "click", triggerId),
+      onKeyDown: (e: ReactKeyboardEvent<Element>) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          openFrom(note, e.currentTarget, "click", triggerId);
+          openPopup(what, e.currentTarget, "click", triggerId);
         }
       },
-      onMouseEnter: (e: ReactMouseEvent<SVGGraphicsElement>) => {
+      onMouseEnter: (e: ReactMouseEvent<Element>) => {
         // Not while playing: a drifting mouse would keep popping popups over
         // the tab being followed. Click still opens one — that's deliberate.
         if (!playing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-          openFrom(note, e.currentTarget, "hover", triggerId);
+          openPopup(what, e.currentTarget, "hover", triggerId);
         }
       },
       onMouseLeave: () => {
@@ -969,15 +1004,63 @@ export default function TabRenderer({
     };
   }
 
-  function openFrom(note: TabNote, target: SVGGraphicsElement, openedVia: Selected["openedVia"], triggerId: string) {
-    if (note.techniques.length === 0) return;
+  function popupTrigger(note: TabNote, triggerId: string) {
+    return triggerProps(noteAriaLabel(note, t, locale), triggerId, { note });
+  }
+
+  // A label above the bars. A chord name: its diagram, and the next chord's
+  // smaller beside it with how hard the change is. A position: the stretch
+  // it covers drawn on the neck, every spot with its finger.
+  function labelPopup(index: number) {
+    const label = labels[index];
+    if (!label) return null;
+    if (label.kind === "position") return <NeckMap windows={passageWindows(tab, label.from, label.to)} />;
+    const next = labels.slice(index + 1).find((l) => l.kind === "chord");
+    return (
+      <div className="flex items-center justify-center gap-3">
+        <ChordDiagram chord={label.chord} size={110} />
+        {next?.kind === "chord" && (
+          <>
+            <TransitionBadge difficulty={transitionDifficulty(label.chord, next.chord)} />
+            <ChordDiagram chord={next.chord} size={72} />
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // Each label's bar, column (from the beat it starts on) and line. A name
+  // wider than the room before the next label (a chord on every beat,
+  // "G#sus4" then "Bbm") drops to a second line instead of overlapping, like
+  // staggered lyrics. Bars sit flush, so this runs across bar lines too.
+  // ponytail: widths estimated from the character count, not measured;
+  // measure the DOM if a font makes the estimate visibly wrong.
+  const labelText = (label: RowLabel) => (label.kind === "chord" ? formatChord(label.chord.name, notation) : roman(label.hand));
+  const labelsByBar = new Map<number, { label: RowLabel; index: number; colIdx: number; line: number }[]>();
+  const where = new Map(bars.flatMap((bar, barIdx) => bar.map((beat, colIdx) => [beat.position, { barIdx, colIdx }] as const)));
+  const barStart = bars.map((_, i) => bars.slice(0, i).reduce((sum, bar) => sum + bar.length * COL_W, 0));
+  const lineEnd = [-Infinity, -Infinity];
+  labels.forEach((label, index) => {
+    const at = where.get(label.from);
+    if (!at) return;
+    const x = barStart[at.barIdx] + at.colIdx * COL_W;
+    const line = x >= lineEnd[0] ? 0 : x >= lineEnd[1] ? 1 : 0;
+    lineEnd[line] = x + 4 + labelText(label).length * (label.kind === "chord" ? 8 : 7) + 4;
+    labelsByBar.set(at.barIdx, [...(labelsByBar.get(at.barIdx) ?? []), { label, index, colIdx: at.colIdx, line }]);
+  });
+  const twoLines = [...labelsByBar.values()].some((list) => list.some((l) => l.line === 1));
+
+  function openPopup(what: PopupContent, target: Element, openedVia: Selected["openedVia"], triggerId: string) {
+    if (what.note && what.note.techniques.length === 0) return;
     cancelHoverClose();
     const rect = target.getBoundingClientRect();
     setClosing(false);
+    // A chord name is wider than a digit: centre the popup on it.
+    const x = what.label !== undefined ? rect.x + rect.width / 2 : rect.x;
     // A click/keyboard-opened popup takes focus itself (TechniquePopup's
     // takeFocus), which also leaves the note unfocused, so a later Space
     // reaches the page's play/pause shortcut instead of re-opening it.
-    setSelected({ note, anchor: { x: rect.x, top: rect.top, bottom: rect.bottom }, openedVia, triggerId });
+    setSelected({ ...what, anchor: { x, top: rect.top, bottom: rect.bottom }, openedVia, triggerId });
   }
 
   return (
@@ -1259,9 +1342,52 @@ export default function TabRenderer({
           return marks;
         }
 
+        // The row above this bar: chord names (hover or click for the
+        // diagram) and hand positions. Every bar gets it when any bar has a
+        // label, so the staves stay aligned across a wrapped line.
+        function renderRow() {
+          return (
+          <div className={`relative ${twoLines ? "h-11" : "h-6"}`} style={{ width }}>
+            {(labelsByBar.get(barIdx) ?? []).map(({ label, index, colIdx, line }) => {
+              const style = { left: colIdx * COL_W + 4, top: line * 20 };
+              const base = "absolute whitespace-nowrap text-muted transition-colors data-active:text-accent";
+              if (label.kind === "chord") {
+                const name = labelText(label);
+                return (
+                  <button
+                    key={index}
+                    data-label={index}
+                    type="button"
+                    {...triggerProps(t("tab.chordLabel", { name }), `label-${index}`, { label: index })}
+                    style={style}
+                    className={`${base} cursor-pointer text-sm font-medium hover-fine:text-accent`}
+                  >
+                    {name}
+                  </button>
+                );
+              }
+              const numeral = labelText(label);
+              return (
+                <button
+                  key={index}
+                  data-label={index}
+                  type="button"
+                  {...triggerProps(t("tab.positionLabel", { numeral, fret: String(label.hand) }), `label-${index}`, { label: index })}
+                  style={style}
+                  className={`${base} cursor-pointer font-mono text-xs leading-5 hover-fine:text-accent`}
+                >
+                  {numeral}
+                </button>
+              );
+            })}
+          </div>
+          );
+        }
+
         return (
+          <div key={barIdx} className="flex flex-col">
+            {labels.length > 0 && renderRow()}
           <svg
-            key={barIdx}
             ref={(el) => {
               if (el) svgRefs.current.set(barIdx, el);
               else svgRefs.current.delete(barIdx);
@@ -1688,6 +1814,7 @@ export default function TabRenderer({
               />
             ))}
           </svg>
+          </div>
         );
       })}
 
@@ -1709,7 +1836,9 @@ export default function TabRenderer({
           // the pointer and only closes via Escape/outside click.
           onMouseEnter={selected.openedVia === "hover" ? cancelHoverClose : undefined}
           onMouseLeave={selected.openedVia === "hover" ? scheduleHoverClose : undefined}
-        />
+        >
+          {selected.label !== undefined ? labelPopup(selected.label) : undefined}
+        </TechniquePopup>
       )}
       {playing && detached && (
         <button
