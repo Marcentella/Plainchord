@@ -315,7 +315,7 @@ export function RhythmStrum() {
   const t = useT();
   const notation = useNotation();
   const reduced = usePrefersReducedMotion();
-  const audio = useAudioPlayback(() => {});
+  const audio = useAudioPlayback(() => end()); // another figure took the guitar over
   const audioRef = useRef(audio);
   useEffect(() => {
     audioRef.current = audio;

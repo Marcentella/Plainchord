@@ -6,6 +6,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import PreferencesMenu from "@/components/PreferencesMenu";
 import Footer from "@/components/Footer";
 import ThemeSync from "@/components/ThemeSync";
+import AudioWarmUp from "@/components/AudioWarmUp";
 import ThemeInitScript from "@/components/ThemeInitScript";
 import { applyStoredTheme } from "@/lib/applyStoredTheme";
 import { getDictionary, getT } from "@/i18n";
@@ -72,6 +73,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <LocaleProvider dict={getDictionary(lang)}>
         <ThemeSync />
+        <AudioWarmUp />
         {/* Sticky so the page scrolls under it. The glass lives on its own
             layer rather than on <header> itself: backdrop-filter makes an
             element the containing block for position:fixed descendants,
