@@ -51,11 +51,16 @@ test("bar-having input: the seven consecutive 1-beat rest bars stay seven separa
   for (const group of restRun) assert.equal(group.length, 1);
 });
 
-test("a single bar of any size stays one group, never split", () => {
-  const groups = groupIntoBars(beatsFromBarSizes([3, 40, 3]));
-  assert.equal(groups.length, 3);
-  assert.equal(groups[1].length, 40);
-  assert.ok(groups[1].every((b) => b.bar === 1));
+test("a bar too wide for the screen is cut into even pieces of the same bar", () => {
+  const groups = groupIntoBars(beatsFromBarSizes([3, 48, 21, 16]));
+  assert.deepEqual(
+    groups.map((g) => g.length),
+    [3, 16, 16, 16, 11, 10, 16],
+  );
+  assert.deepEqual(
+    groups.map((g) => g[0].bar),
+    [0, 1, 1, 1, 2, 2, 3],
+  );
 });
 
 test("bar-less input (every beat bar: 0) falls back to small fixed chunks", () => {

@@ -15,6 +15,8 @@ export type PracticeToolboxProps = {
   speedDisabled: boolean;
   onSpeed: () => void;
   countIn: boolean;
+  /** Beats left while counting in; the button shows it in place of its icon. */
+  countdown: number | null;
   onCountIn: () => void;
   click: boolean;
   onClick: () => void;
@@ -63,7 +65,17 @@ export default function PracticeToolbox(props: PracticeToolboxProps) {
           },
         ]
       : []),
-    { id: "countIn", icon: <TimerIcon size={18} aria-hidden />, label: t("practice.countIn"), on: props.countIn, onPress: props.onCountIn },
+    {
+      id: "countIn",
+      icon:
+        props.countdown !== null ? (
+          <span aria-hidden className="inline-grid size-[18px] place-items-center text-sm font-semibold leading-none tabular-nums">
+            {props.countdown}
+          </span>
+        ) : (
+          <TimerIcon size={18} aria-hidden />
+        ),
+      label: t("practice.countIn"), on: props.countIn, onPress: props.onCountIn },
     { id: "click", icon: <MetronomeIcon size={18} aria-hidden />, label: t("practice.click"), on: props.click, onPress: props.onClick },
     { id: "fingers", icon: <HandIcon size={18} aria-hidden />, label: t("practice.fingers"), on: props.fingers, onPress: props.onFingers },
   ];

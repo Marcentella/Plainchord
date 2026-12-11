@@ -5,6 +5,10 @@ import type { TabBeat } from "./tab.ts";
 // preserve — just chunk into small fixed groups purely so flex-wrap (see
 // components/TabRenderer.tsx) has units to wrap at all.
 const FALLBACK_CHUNK_SIZE = 4;
+// A bar wider than this many beats (32px each in the renderer) is cut into
+// even pieces: one <svg> can't wrap, so a 48-beat tremolo bar would run
+// off the screen. The renderer draws no bar line between pieces of a bar.
+export const MAX_BAR_BEATS = 16;
 
 /**
  * Splits a beat sequence into one array per bar (or, for bar-less input,
@@ -35,5 +39,9 @@ export function groupIntoBars(beats: TabBeat[]): TabBeat[][] {
     if (beats[i].bar !== beats[i - 1].bar) bars.push([]);
     bars[bars.length - 1].push(beats[i]);
   }
-  return bars;
+  return bars.flatMap((bar) => {
+    const pieces = Math.ceil(bar.length / MAX_BAR_BEATS);
+    const size = Math.ceil(bar.length / pieces);
+    return Array.from({ length: pieces }, (_, i) => bar.slice(i * size, (i + 1) * size));
+  });
 }

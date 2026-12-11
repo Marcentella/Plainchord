@@ -87,7 +87,9 @@ export function usePlayhead(
   // Bar starts, for the click's accent on each bar's first beat.
   const barStarts = useMemo(() => timeline.filter((e) => e.colIdx === 0).map((e) => e.startSeconds), [timeline]);
   // A count-in in progress: its booked clicks and the timer that starts playback.
-  const countInRef = useRef<{ timer: ReturnType<typeof setTimeout>; clicks: OscillatorNode[] } | null>(null);
+  const countInRef = useRef<{ timer: ReturnType<typeof setTimeout>; clicks: OscillatorNode[]; ticks: ReturnType<typeof setTimeout>[] } | null>(null);
+  // Beats left in the count-in (4, 3, 2, 1), shown on the Cuenta button; null otherwise.
+  const [countdown, setCountdown] = useState<number | null>(null);
   const metronomeRef = useRef<ReturnType<typeof startMetronome> | null>(null);
 
   // "Adjusting state when a prop changes," React's own documented pattern
@@ -146,6 +148,7 @@ export function usePlayhead(
     const countIn = countInRef.current;
     if (!countIn) return;
     clearTimeout(countIn.timer);
+    countIn.ticks.forEach(clearTimeout);
     countIn.clicks.forEach((click) => click.stop());
     countInRef.current = null;
   }
@@ -192,6 +195,7 @@ export function usePlayhead(
     }
     const begin = () => {
       countInRef.current = null;
+      setCountdown(null);
       if (withAudio) audio.play();
       else startedAtRef.current = performance.now() - from * 1000;
     };
@@ -205,7 +209,10 @@ export function usePlayhead(
       const first = ctx.currentTime + COUNT_IN_LEAD;
       const clicks = Array.from({ length: beats }, (_, i) => scheduleClick(ctx, first + i * secondsPerBeat, i === 0));
       const lead = COUNT_IN_LEAD + beats * secondsPerBeat - (withAudio ? audio.getStartLatency() : 0);
-      countInRef.current = { timer: setTimeout(begin, Math.max(0, lead * 1000)), clicks };
+      setCountdown(beats);
+      // The number follows each click, on the same audio clock.
+      const ticks = clicks.map((_, i) => setTimeout(() => setCountdown(beats - i), (first + i * secondsPerBeat - ctx.currentTime) * 1000));
+      countInRef.current = { timer: setTimeout(begin, Math.max(0, lead * 1000)), clicks, ticks };
     } else {
       begin();
     }
@@ -326,6 +333,8 @@ export function usePlayhead(
     currentLocation,
     isPlaying,
     isLoading,
+    // Gated on isPlaying: a cancelled count-in (pause, new tab) also stops playing.
+    countdown: isPlaying ? countdown : null,
     play,
     pause,
     stop,

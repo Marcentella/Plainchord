@@ -217,6 +217,8 @@ const STRUM_ARROW_X = 11;
 // before BEND_HEADROOM even starts), not the full headroom, which is sized
 // for an arrow shaft plus a label the rail has no equivalent of.
 const SEEK_RAIL_BAND = PAD_Y;
+/** One bar's <svg> height, so a caller can line things up with its bottom edge. */
+export const TAB_SVG_HEIGHT = BAR_HEIGHT + SEEK_RAIL_BAND;
 // A slim visible track, like every media player's scrubber. The invisible
 // hit target fills the whole band — there's no spare room to make it taller
 // than that without going back to the "long hat" look this was sized down
@@ -473,6 +475,7 @@ export default function TabRenderer({
   const t = useT();
   const locale = useLocale();
   const bars = groupIntoBars(tab.beats);
+  const hasBarLines = tab.beats.some((b) => b.bar > 0);
   const notation = useNotation();
   // The row above the bars: chord names, or hand positions where there's no
   // chord (lib/chordRow.ts). Computed from the notes, whatever the source.
@@ -1188,8 +1191,11 @@ export default function TabRenderer({
         // BAR_HEIGHT (notation) plus the seek rail's own reserved band
         // below it — strictly additional space, BAR_HEIGHT itself (used
         // elsewhere for the playhead/ghost overlays' height) is unchanged.
-        const height = BAR_HEIGHT + SEEK_RAIL_BAND;
+        const height = TAB_SVG_HEIGHT;
         const isFinalBar = barIdx === bars.length - 1;
+        // A wide bar cut into pieces (lib/groupIntoBars.ts): no bar line
+        // until its last piece. Bar-less text is all `bar: 0`, so it keeps its ticks.
+        const continues = hasBarLines && bars[barIdx + 1]?.[0].bar === bar[0].bar;
 
         // One arrow per beat per direction, not per bent note — two notes
         // bending together in the same beat (a double-stop bend, almost
@@ -1441,14 +1447,16 @@ export default function TabRenderer({
                 is drawn heavier, the way a final bar line reads in real
                 notation — every other bar's tick is an ordinary boundary,
                 not an ending, and should read that way. */}
-            <line
-              x1={width}
-              x2={width}
-              y1={topOffset}
-              y2={topOffset + 5 * STRING_GAP}
-              stroke="var(--muted)"
-              strokeWidth={isFinalBar ? 2.5 : 1}
-            />
+            {!continues && (
+              <line
+                x1={width}
+                x2={width}
+                y1={topOffset}
+                y2={topOffset + 5 * STRING_GAP}
+                stroke="var(--muted)"
+                strokeWidth={isFinalBar ? 2.5 : 1}
+              />
+            )}
 
             {bar.flatMap((beat, colIdx) => {
               // Every beat gets the same COL_W slot, regardless of how many

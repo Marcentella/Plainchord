@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CircleNotchIcon, MicrophoneIcon, MicrophoneSlashIcon, XIcon } from "@phosphor-icons/react";
+import TunerGauge from "@/components/TunerGauge";
 import { useT } from "@/i18n/LocaleProvider";
 import { formatNote } from "@/lib/notation";
 import { useNotation } from "@/lib/useNotation";
@@ -23,12 +24,8 @@ const ACCURACY_COLOR: Record<TunerReading["accuracy"], string> = {
   off: "text-difficulty-dificil",
 };
 
-// Track/indicator geometry — kept as plain numbers (not Tailwind arbitrary
-// values) since the indicator's position is computed from live cents, not a
-// fixed class.
-const TRACK_WIDTH = 256; // px, matches w-64 below
-const INDICATOR_SIZE = 14;
-const MAX_OFFSET = TRACK_WIDTH / 2 - INDICATOR_SIZE / 2;
+// The needle swings ±60° for ±50 cents, the same span as the dial's end ticks.
+const MAX_ANGLE = 60;
 
 export default function TunerModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
@@ -120,7 +117,7 @@ export default function TunerModal({ open, onClose }: { open: boolean; onClose: 
   }
 
   const clampedCents = reading ? Math.max(-50, Math.min(50, reading.cents)) : 0;
-  const offsetPx = (clampedCents / 50) * MAX_OFFSET;
+  const angle = (clampedCents / 50) * MAX_ANGLE;
   const direction = !reading || reading.accuracy === "inTune" ? "inTune" : reading.cents < 0 ? "flat" : "sharp";
   const directionLabel = t(direction === "flat" ? "tuner.flat" : direction === "sharp" ? "tuner.sharp" : "tuner.inTune");
 
@@ -210,23 +207,13 @@ export default function TunerModal({ open, onClose }: { open: boolean; onClose: 
 
         {micState === "listening" && (
           <div className="flex w-full flex-col items-center gap-3">
-            <div className="text-6xl font-semibold tabular-nums" aria-hidden>
-              {reading ? formatNote(reading.noteName, notation) : "—"}
-            </div>
-
-            <div className="relative" style={{ width: TRACK_WIDTH, height: 24 }}>
-              {/* Center tick — the reference point stays visible independent of the indicator's color or position. */}
-              <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-muted" aria-hidden />
-              <div className="absolute left-0 top-1/2 h-1.5 w-full -translate-y-1/2 rounded-full bg-line" aria-hidden />
-              <div
-                className={`tuner-indicator absolute left-1/2 top-1/2 rounded-full ${reading ? ACCURACY_COLOR[reading.accuracy] : "bg-muted"} ${reading ? "opacity-100" : "opacity-0"}`}
-                style={{
-                  width: INDICATOR_SIZE,
-                  height: INDICATOR_SIZE,
-                  backgroundColor: "currentColor",
-                  transform: `translate(-50%, -50%) translateX(${offsetPx}px)`,
-                }}
-                aria-hidden
+            <div className={reading ? "" : "opacity-50"}>
+              <TunerGauge
+                width={256}
+                note={reading ? formatNote(reading.noteName, notation) : ""}
+                angle={angle}
+                needleClassName="tuner-indicator"
+                noteClassName={`fill-current ${reading ? ACCURACY_COLOR[reading.accuracy] : "text-muted"}`}
               />
             </div>
 

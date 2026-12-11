@@ -45,7 +45,7 @@ function family(suffix: string): string {
   return ""; // "", "7", "maj7", "add9": a major triad underneath
 }
 
-function parse(name: string): { pc: number; family: string } | null {
+export function parse(name: string): { pc: number; family: string } | null {
   const m = ROOT.exec(name);
   return m ? { pc: pitchClass(m[1], m[2]), family: family(m[3]) } : null;
 }

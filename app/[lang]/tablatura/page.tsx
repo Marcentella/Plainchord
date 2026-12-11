@@ -363,7 +363,7 @@ export default function Tablatura() {
   const subtitle = state.kind === "ok" ? tabSubtitle(state.tab) : null;
   const showTabArea = state.kind === "ok" || isImporting;
   const effectiveBpm = state.kind === "ok" ? (bpmOverride ?? state.tab.tempo ?? null) : null;
-  const { isPlaying, isLoading, play, pause, stop, seek, currentLocation, audioStatus, audioProgress, muted, setMuted } = usePlayhead(
+  const { isPlaying, isLoading, countdown, play, pause, stop, seek, currentLocation, audioStatus, audioProgress, muted, setMuted } = usePlayhead(
     state.kind === "ok" ? state.tab : null,
     effectiveBpm,
     tabRendererRef,
@@ -387,6 +387,7 @@ export default function Tablatura() {
     speedDisabled: isPlaying || isLoading,
     onSpeed: cycleSpeed,
     countIn,
+    countdown,
     onCountIn: () => setCountIn((on) => !on),
     click,
     onClick: () => setClick((on) => !on),

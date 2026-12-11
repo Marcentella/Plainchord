@@ -10,7 +10,19 @@ export type GuideVisual =
   | { visual: "chord"; chord: string }
   | { visual: "difficulty"; pairs: [string, string][] }
   /** A major key's six chords with what each does (the key section's cards), e.g. { key: "G" }. */
-  | { visual: "key"; key: string };
+  | { visual: "key"; key: string }
+  /** Sitting posture, the pick grip, which way a tuning peg winds, Re (D) with and without its X's (playable). */
+  | { visual: "posture" | "pick-grip" | "tuning-peg" | "x-o-listen" }
+  /** One string, frets 0-12, tap to hear; the 12 notes on a circle; the neck's note finder; the 5th-fret rule. */
+  | { visual: "semitone-strip" | "note-circle" | "note-finder" | "fifth-fret" }
+  /** The major scale along one string, key picker + Listen; `triad` lights 1, 3, 5 instead of the steps (components/guide/ChordsTheory.tsx). */
+  | { visual: "scale-string"; triad?: boolean }
+  /** An open chord labelled note by note as 1, 3, 5; "major-minor": the third sliding a fret; "chord-suffix": a chord vs its m/7/maj7/sus/add9. */
+  | { visual: "chord-tones" | "major-minor" | "chord-suffix" }
+  /** Toca a tiempo: a beating dot with a tempo slider, a bar counted aloud (4/4, 3/4, with "y"), a strumming pattern player. */
+  | { visual: "rhythm-pulse" | "rhythm-count" | "rhythm-strum" }
+  /** A progression shape (lib/keys SHAPES) picked and heard in a key; a capo sliding over an open shape. */
+  | { visual: "progressions" | "capo" };
 
 /**
  * One piece of an article, in reading order. Text supports **bold** and

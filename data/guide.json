@@ -2,9 +2,9 @@
   "categories": [
     {
       "id": "guitarra",
-      "es": { "title": "Conoce tu guitarra", "summary": "Sus partes, las cuerdas, los trastes y cómo afinarla." },
-      "en": { "title": "Know your guitar", "summary": "Its parts, the strings, the frets and how to tune it." },
-      "articles": ["partes-de-la-guitarra", "cuerdas", "trastes", "notas", "afinar"]
+      "es": { "title": "Conoce tu guitarra", "summary": "Sus partes, las cuerdas, los trastes, cómo afinarla y cómo sostenerla." },
+      "en": { "title": "Know your guitar", "summary": "Its parts, the strings, the frets, how to tune it and how to hold it." },
+      "articles": ["partes-de-la-guitarra", "cuerdas", "trastes", "notas", "afinar", "sostener"]
     },
     {
       "id": "leer",
@@ -14,9 +14,21 @@
     },
     {
       "id": "teoria",
-      "es": { "title": "Entiende lo que tocas", "summary": "Por qué unos acordes van juntos y cómo aprovecharlo." },
-      "en": { "title": "Understand what you play", "summary": "Why some chords belong together, and how to use it." },
-      "articles": ["tonalidad"]
+      "es": { "title": "Entiende lo que tocas", "summary": "Las notas, las escalas y los acordes por dentro." },
+      "en": { "title": "Understand what you play", "summary": "Notes, scales and chords, from the inside." },
+      "articles": ["semitonos", "notas-en-el-mastil", "escala-mayor", "que-es-un-acorde", "mayor-y-menor", "acordes-con-apellido"]
+    },
+    {
+      "id": "ritmo",
+      "es": { "title": "Toca a tiempo", "summary": "El pulso, el compás y cómo rasguear." },
+      "en": { "title": "Play in time", "summary": "The beat, the bar and how to strum." },
+      "articles": ["pulso", "compas", "rasgueo"]
+    },
+    {
+      "id": "armonia",
+      "es": { "title": "Acordes que van juntos", "summary": "Por qué unos acordes suenan bien juntos y cómo aprovecharlo." },
+      "en": { "title": "Chords that belong together", "summary": "Why some chords sound good together, and how to use it." },
+      "articles": ["tonalidad", "progresiones", "capo"]
     }
   ],
   "articles": {
@@ -52,8 +64,8 @@
         },
         {
           "type": "text",
-          "es": "**Puente:** donde terminan las cuerdas, sobre el cuerpo.",
-          "en": "**Bridge:** where the strings end, on the body."
+          "es": "**Puente:** donde terminan las cuerdas, sobre el cuerpo. Cada cuerda va de su clavija al puente: cruza la cejuela, pasa por encima de los trastes y sobre la boca.",
+          "en": "**Bridge:** where the strings end, on the body. Each string runs from its peg to the bridge: across the nut, over the frets and over the soundhole."
         }
       ]
     },
@@ -101,8 +113,8 @@
         },
         {
           "type": "text",
-          "es": "Se cuentan desde la cejuela hacia el cuerpo: el **traste 1** es el más cercano a la cejuela. Cada traste que avanzas, la nota suena un poco más aguda.",
-          "en": "They're counted from the nut toward the body: **fret 1** is the one closest to the nut. Each fret you move along, the note sounds a little higher."
+          "es": "Se cuentan desde la cejuela hacia el cuerpo: el **traste 1** es el más cercano a la cejuela. Cada traste que avanzas, la nota suena un poco más aguda: medio tono, como verás en Tonos y semitonos.",
+          "en": "They're counted from the nut toward the body: **fret 1** is the one closest to the nut. Each fret you move along, the note sounds a little higher: a half step, as Whole and half steps explains."
         },
         {
           "type": "text",
@@ -143,8 +155,8 @@
         },
         {
           "type": "text",
-          "es": "Entre algunas notas hay una intermedia, que se escribe con **#** (sostenido) o **b** (bemol): Fa# está entre Fa y Sol. Por ahora basta con reconocer el símbolo.",
-          "en": "Between some notes there's one in the middle, written with **#** (sharp) or **b** (flat): F# sits between F and G. For now, recognizing the symbol is enough."
+          "es": "Entre algunas notas hay una intermedia, que se escribe con **#** (sostenido) o **b** (bemol): Fa# está entre Fa y Sol. Por ahora basta con reconocer el símbolo; en Tonos y semitonos verás de dónde sale.",
+          "en": "Between some notes there's one in the middle, written with **#** (sharp) or **b** (flat): F# sits between F and G. For now, recognizing the symbol is enough; Whole and half steps shows where it comes from."
         },
         {
           "type": "text",
@@ -172,6 +184,17 @@
           "type": "text",
           "es": "Con el afinador, toca una sola cuerda al aire y déjala sonar. Si la nota está baja, tensa la cuerda girando su clavija; si está alta, aflójala. Gira de a poco y vuelve a tocar.",
           "en": "With the tuner, play one open string and let it ring. If the note is flat (too low), tighten the string by turning its peg; if it's sharp (too high), loosen it. Turn a little at a time and play it again."
+        },
+        { "type": "visual", "visual": "tuning-peg" },
+        {
+          "type": "text",
+          "es": "¿Hacia qué lado giro? Mira el poste donde se enrolla la cuerda, no tu mano. Si el giro **enrolla más cuerda**, la tensa y la nota sube; si la desenrolla, la afloja y la nota baja. En una guitarra con tres clavijas de cada lado, las de un lado giran al revés que las del otro, así que el poste es la referencia segura.",
+          "en": "Which way do I turn? Watch the post the string winds around, not your hand. If turning **winds more string on**, it tightens and the note goes up; if it unwinds, it loosens and the note goes down. On a guitar with three pegs on each side, one side turns the opposite way from the other, so the post is the reliable guide."
+        },
+        {
+          "type": "text",
+          "es": "Antes de girar, sigue la cuerda con el dedo desde la cejuela hasta su clavija. Girar la clavija de otra cuerda es el despiste más común: la que estás tocando no cambia y la vecina se desafina.",
+          "en": "Before turning, follow the string with your finger from the nut to its peg. Turning another string's peg is the most common slip: the one you're playing doesn't change and its neighbor goes out of tune."
         },
         {
           "type": "text",
@@ -202,6 +225,16 @@
           "en": "These numbers are for the hand that presses the strings on the neck: your left hand if you play right-handed, your right if you play left-handed."
         },
         {
+          "type": "text",
+          "es": "Cuando un acorde ocupa trastes seguidos, cada dedo suele quedarse en uno: el 1 en el más cercano a la cejuela, el 2 en el siguiente, y así. Por eso el número del dedo y el del traste a menudo coinciden, aunque no siempre.",
+          "en": "When a chord spans neighboring frets, each finger usually takes one: finger 1 on the one closest to the nut, finger 2 on the next, and so on. That's why the finger number and the fret number often match, though not always."
+        },
+        {
+          "type": "text",
+          "es": "La otra mano, la que rasguea o puntea, a veces aparece con letras en vez de números: **p** pulgar, **i** índice, **m** medio y **a** anular. Vienen del español y se usan igual en todos los idiomas.",
+          "en": "The other hand, the one that strums or picks, sometimes shows up with letters instead of numbers: **p** thumb, **i** index, **m** middle and **a** ring. They come from Spanish (pulgar, índice, medio, anular) and are used the same way in every language."
+        },
+        {
           "type": "mnemonic",
           "es": "Cuenta desde el índice. El pulgar no cuenta, porque casi siempre queda detrás del mástil.",
           "en": "Start counting at the index finger. The thumb doesn't count, because it almost always stays behind the neck."
@@ -225,6 +258,11 @@
         },
         {
           "type": "text",
+          "es": "Desde como la ves al tocar son **dos movimientos**: ponerla de pie y girarla hacia ti. Si solo la pones de pie, la 6ª queda a la derecha, y ese es justo el error de leer el diagrama al revés. Prueba los tres pasos en la figura.",
+          "en": "From how you see it while playing, it takes **two moves**: stand it up and turn it to face you. If you only stand it up, the 6th string ends up on the right, which is exactly how people end up reading diagrams backwards. Try the three steps in the figure."
+        },
+        {
+          "type": "text",
           "es": "Las **líneas verticales son las cuerdas**: la de la izquierda es la 6ª (Mi grave) y la de la derecha, la 1ª (Mi agudo). Las **líneas horizontales son los trastes**, y la línea gruesa de arriba es la cejuela.",
           "en": "The **vertical lines are the strings**: the leftmost is the 6th (low E) and the rightmost the 1st (high E). The **horizontal lines are the frets**, and the thick line at the top is the nut."
         },
@@ -233,6 +271,11 @@
           "type": "text",
           "es": "Cada **punto** es un lugar que pisas: la columna dice la cuerda, la fila dice el traste y el número de adentro, el dedo. En este Do (C), el dedo 3 pisa la 5ª cuerda en el traste 3, el dedo 2 la 4ª en el traste 2 y el dedo 1 la 2ª en el traste 1.",
           "en": "Each **dot** is a spot you press: the column tells you the string, the row tells you the fret and the number inside, the finger. In this C, finger 3 presses the 5th string at fret 3, finger 2 the 4th at fret 2, and finger 1 the 2nd at fret 1."
+        },
+        {
+          "type": "text",
+          "es": "Si el acorde está más lejos de la cejuela, el diagrama no empieza en ella: la línea gruesa de arriba desaparece y un número al lado de la primera fila dice en qué traste empieza el dibujo.",
+          "en": "If the chord sits farther from the nut, the diagram doesn't start at it: the thick top line disappears and a number beside the first row tells you which fret the drawing starts at."
         },
         {
           "type": "mnemonic",
@@ -256,7 +299,7 @@
       "es": { "title": "X, O y la cejilla", "summary": "Qué cuerdas tocar, y qué hacer cuando un dedo pisa varias." },
       "en": { "title": "X, O and the barre", "summary": "Which strings to play, and what to do when one finger presses several." },
       "blocks": [
-        { "type": "visual", "visual": "chord", "chord": "D" },
+        { "type": "visual", "visual": "x-o-listen" },
         {
           "type": "text",
           "es": "Encima de la cejuela, una cuerda puede llevar una marca: **O** significa que la tocas al aire, sin pisar; **X**, que no la tocas. Una cuerda con un punto no lleva marca.",
@@ -277,6 +320,11 @@
           "es": "Ignorar las X y rasguear las seis cuerdas. Las cuerdas que sobran ensucian el acorde aunque el resto esté bien pisado.",
           "en": "Ignoring the X's and strumming all six strings. The extra strings muddy the chord even when the rest is fretted correctly."
         },
+        {
+          "type": "text",
+          "es": "Escucha la diferencia con los dos botones de arriba. Para no tocar las cuerdas con X, empieza el rasgueo en la primera cuerda que sí suena; con el tiempo también puedes apagarlas apoyando apenas un dedo sobre ellas.",
+          "en": "Hear the difference with the two buttons above. To leave out the strings marked X, start your strum on the first string that does ring; in time you can also mute them by resting a finger lightly on them."
+        },
         { "type": "visual", "visual": "chord", "chord": "F" },
         {
           "type": "text",
@@ -287,6 +335,11 @@
           "type": "text",
           "es": "En este Fa (F), el índice pisa las seis cuerdas en el traste 1 y los demás dedos forman el resto del acorde.",
           "en": "In this F, the index finger presses all six strings at fret 1 and the other fingers form the rest of the chord."
+        },
+        {
+          "type": "text",
+          "es": "Pon el índice justo detrás de la barra del traste y gíralo un poco hacia el lado del pulgar: el costado del dedo es más firme que la yema y pisa más parejo. El pulgar, detrás del mástil, hace de pinza. Si una cuerda no suena, sube o baja el índice unos milímetros hasta que no caiga en un pliegue del dedo.",
+          "en": "Put your index finger right behind the fret bar and roll it slightly toward your thumb: the side of the finger is firmer than the pad and presses more evenly. Your thumb, behind the neck, squeezes against it. If a string doesn't ring, slide the index up or down a few millimeters so it doesn't land in one of your finger's creases."
         },
         {
           "type": "text",
@@ -328,6 +381,16 @@
         },
         {
           "type": "text",
+          "es": "Toca el botón de reproducir para oír el ejemplo: la marca avanza de izquierda a derecha y suena cada columna cuando llega a ella.",
+          "en": "Press play to hear the example: the marker moves left to right and each column sounds as it reaches it."
+        },
+        {
+          "type": "text",
+          "es": "Las líneas verticales que cortan las seis líneas separan los **compases**, grupos de tiempos del mismo largo; los verás en Toca a tiempo. En una tablatura escrita a mano, el espacio entre los números rara vez dice cuánto dura cada nota: si tienes la canción, escúchala.",
+          "en": "The vertical lines that cut across all six lines separate the **bars**, groups of beats of the same length; you'll meet them in Play in time. In a hand-typed tab, the space between numbers rarely tells you how long each note lasts: if you have the song, listen to it."
+        },
+        {
+          "type": "text",
           "es": "Las letras y signos entre los números (h, p, b, /…) son técnicas, y cada una está explicada en el Glosario.",
           "en": "The letters and signs between the numbers (h, p, b, /…) are techniques, and each one is explained in the Glossary."
         },
@@ -357,6 +420,16 @@
         },
         {
           "type": "text",
+          "es": "En los ejemplos de arriba: de Lam a Do (Am a C) los dedos 1 y 2 se quedan donde están y solo el 3 cambia de cuerda; de Sol a Re (G a D) se mueven todos; y de Do a Fa (C a F) aparece una cejilla.",
+          "en": "In the examples above: from Am to C, fingers 1 and 2 stay where they are and only finger 3 changes string; from G to D, every finger moves; and from C to F, a barre appears."
+        },
+        {
+          "type": "mnemonic",
+          "es": "Si un dedo pisa el mismo lugar en los dos acordes, no lo levantes: es tu ancla para el cambio.",
+          "en": "If a finger presses the same spot in both chords, don't lift it: it's your anchor for the change."
+        },
+        {
+          "type": "text",
           "es": "Un cambio Difícil no es para evitarlo: es el que conviene practicar solo y despacio antes de tocarlo dentro de la canción.",
           "en": "A Hard change isn't one to avoid: it's the one worth practicing on its own, slowly, before playing it inside the song."
         },
@@ -370,8 +443,18 @@
         { "type": "visual", "visual": "key", "key": "G" },
         {
           "type": "text",
-          "es": "Casi todas las canciones usan una **familia** de acordes que suenan bien juntos. Esa familia es la **tonalidad**. Si una canción está en Sol, la mayoría de sus acordes salen de estos seis: Sol, Lam, Sim, Do, Re y Mim (G, Am, Bm, C, D, Em).",
-          "en": "Almost every song uses a **family** of chords that sound good together. That family is the **key**. If a song is in G, most of its chords come from these six: G, Am, Bm, C, D and Em."
+          "es": "Ya conoces la escala mayor (siete notas) y sabes que un acorde se arma con notas de una escala. Junta las dos ideas: toma cada nota de la escala de Sol (G) y conviértela en un acorde usando solo notas de esa misma escala. Lo que sale es una **familia** de acordes que suenan bien juntos. Esa familia es la **tonalidad**.",
+          "en": "You already know the major scale (seven notes) and that a chord is built from a scale's notes. Put the two together: take each note of the G scale and turn it into a chord using only notes from that same scale. What you get is a **family** of chords that sound good together. That family is the **key**."
+        },
+        {
+          "type": "text",
+          "es": "De Sol, La, Si, Do, Re y Mi salen Sol, Lam, Sim, Do, Re y Mim (G, Am, Bm, C, D, Em). Nadie elige cuáles son mayores y cuáles menores: depende de dónde cae la tercera nota dentro de la escala, como viste en Mayor y menor. Por eso en cualquier tonalidad mayor el orden se repite: mayor, menor, menor, mayor, mayor, menor. La séptima nota da un acorde que casi no se usa al empezar, y por eso las tarjetas muestran seis.",
+          "en": "G, A, B, C, D and E give G, Am, Bm, C, D and Em. Nobody picks which ones are major and which are minor: it depends on where the third note falls in the scale, as you saw in Major and minor. That's why the order repeats in every major key: major, minor, minor, major, major, minor. The seventh note gives a chord you'll hardly use when starting out, so the cards show six."
+        },
+        {
+          "type": "text",
+          "es": "Casi todas las canciones usan sobre todo los acordes de una familia. Si una canción está en Sol, la mayoría de sus acordes salen de estos seis. Toca una tarjeta para oír su acorde.",
+          "en": "Almost every song mostly uses the chords of one family. If a song is in G, most of its chords come from these six. Tap a card to hear its chord."
         },
         {
           "type": "text",
@@ -395,13 +478,13 @@
         },
         {
           "type": "mnemonic",
-          "es": "Reposo, preparación, tensión, reposo: Sol, Do, Re, Sol. Así se mueven muchísimas canciones. Tócalo y escucha cómo el Re pide volver al Sol.",
-          "en": "Rest, build-up, tension, rest: G, C, D, G. That's how a huge number of songs move. Play it and hear how the D asks to go back to G."
+          "es": "Reposo, preparación, tensión, reposo: Sol, Do, Re, Sol. Así se mueven muchísimas canciones. Pulsa «Escuchar la vuelta a casa» y oye cómo el Re pide volver al Sol.",
+          "en": "Rest, build-up, tension, rest: G, C, D, G. That's how a huge number of songs move. Press “Hear the way home” and listen to the D asking to go back to G."
         },
         {
           "type": "text",
-          "es": "Si cambias de tonalidad, cambian los acordes, pero el camino es el mismo. En Do sería Do, Fa, Sol, Do: suena igual de «vuelta a casa», solo más agudo o más grave. Por eso puedes llevar una canción a la tonalidad donde sus acordes te resulten más cómodos.",
-          "en": "Change the key and the chords change, but the path stays the same. In C it would be C, F, G, C: it sounds just as much like coming home, only higher or lower. That's why you can move a song to whichever key has the chords that feel easiest to you."
+          "es": "Si cambias de tonalidad, cambian los acordes, pero el camino es el mismo. Elige Do (C) arriba: la vuelta es Do, Fa, Sol, Do (C, F, G, C) y suena igual de «vuelta a casa», solo más aguda o más grave. Por eso puedes llevar una canción a la tonalidad donde sus acordes te resulten más cómodos; en El capo y el cambio de tonalidad verás cómo.",
+          "en": "Change the key and the chords change, but the path stays the same. Pick C above: the way home is C, F, G, C and it sounds just as much like coming home, only higher or lower. That's why you can move a song to whichever key has the chords that feel easiest to you; The capo and changing key shows how."
         },
         {
           "type": "text",
@@ -415,8 +498,606 @@
         },
         {
           "type": "text",
-          "es": "Los números bajo cada acorde (I, IV, V…) solo dicen su lugar en la familia: I es la casa. No hace falta aprenderlos; sirven para reconocer el mismo camino en cualquier tonalidad.",
-          "en": "The numbers under each chord (I, IV, V…) only say its place in the family: I is home. You don't need to learn them; they help you spot the same path in any key."
+          "es": "Los números bajo cada acorde (I, ii, iii, IV, V, vi) dicen de qué nota de la escala sale: I de la primera, que es la casa; IV de la cuarta. En mayúscula los mayores, en minúscula los menores. No hace falta aprenderlos; sirven para reconocer el mismo camino en cualquier tonalidad, como verás en Progresiones comunes.",
+          "en": "The numbers under each chord (I, ii, iii, IV, V, vi) say which note of the scale it comes from: I from the first, which is home; IV from the fourth. Capitals are major, lowercase minor. You don't need to learn them; they help you spot the same path in any key, as you'll see in Common progressions."
+        },
+        { "type": "link", "to": "chords" }
+      ]
+    },
+    "sostener": {
+      "es": { "title": "Cómo sostener la guitarra", "summary": "La postura, la púa y dónde va cada mano." },
+      "en": { "title": "How to hold the guitar", "summary": "Posture, the pick and where each hand goes." },
+      "blocks": [
+        { "type": "visual", "visual": "posture" },
+        {
+          "type": "text",
+          "es": "Siéntate en un banco o una silla sin brazos, con la espalda recta pero suelta. Si tocas como diestro, apoya la **cintura** de la guitarra (la curva angosta del cuerpo) sobre tu pierna derecha. La parte de atrás queda contra tu pecho y tu panza: la guitarra se apoya en ti, no la sostienes con las manos.",
+          "en": "Sit on a stool or a chair without arms, back straight but loose. If you play right-handed, rest the guitar's **waist** (the narrow curve of the body) on your right leg. The back of the guitar sits against your chest and stomach: the guitar leans on you, your hands don't hold it up."
+        },
+        {
+          "type": "text",
+          "es": "El mástil apunta a tu izquierda y **un poco hacia arriba**, nunca hacia el suelo. Así la mano izquierda llega a los trastes sin doblar la muñeca.",
+          "en": "The neck points to your left and **slightly up**, never toward the floor. That way your left hand reaches the frets without bending your wrist."
+        },
+        {
+          "type": "text",
+          "es": "**La mano que pisa:** el pulgar va detrás del mástil, más o menos a la altura del dedo medio, y la palma no se pega al mástil. Pisa con la punta de los dedos, arqueados como un puente, para no rozar las cuerdas vecinas. Por eso las uñas de esa mano van cortas.",
+          "en": "**The fretting hand:** your thumb goes behind the neck, roughly behind your middle finger, and your palm doesn't press against the neck. Press with your fingertips, arched like a bridge, so they don't brush the strings next to them. That's why the nails on that hand stay short."
+        },
+        {
+          "type": "text",
+          "es": "**La mano que rasguea:** apoya el antebrazo en el borde de arriba del cuerpo, cerca del puente. Desde ahí la mano cae sola sobre la boca (en una eléctrica, sobre las pastillas), que es donde rasgueas.",
+          "en": "**The strumming hand:** rest your forearm on the top edge of the body, near the bridge. From there your hand falls right over the soundhole (on an electric, over the pickups), which is where you strum."
+        },
+        { "type": "visual", "visual": "pick-grip" },
+        {
+          "type": "text",
+          "es": "**La púa:** dobla un poco el índice, apoya la púa en el costado de su última falange y pon el pulgar encima. Que asome solo la punta, un par de milímetros. Sujétala firme pero sin apretar: si se te cae seguido, aprieta un poco más; si se te cansa la mano, un poco menos. Para empezar, una púa delgada o media perdona más que una gruesa.",
+          "en": "**The pick:** curl your index finger a little, rest the pick on the side of its last joint and lay your thumb on top. Let just the tip show, a couple of millimeters. Hold it firmly but don't squeeze: if it keeps slipping, grip a little harder; if your hand gets tired, a little softer. To start with, a thin or medium pick is more forgiving than a thick one."
+        },
+        {
+          "type": "mnemonic",
+          "es": "La guitarra se apoya en ti; las manos solo tocan.\nPulgar detrás, puntas de los dedos adelante.",
+          "en": "The guitar leans on you; your hands just play.\nThumb behind, fingertips in front."
+        },
+        {
+          "type": "mistake",
+          "es": "Inclinar la guitarra hacia ti para ver el mástil. Obliga a doblar la muñeca, apaga las cuerdas con tu cuerpo y cansa la espalda. Deja la guitarra derecha y, si necesitas mirar, inclina solo la cabeza.",
+          "en": "Tilting the guitar back toward you to see the neck. It forces your wrist to bend, your body mutes the strings and your back gets tired. Keep the guitar upright and, if you need to look, tilt just your head."
+        },
+        {
+          "type": "text",
+          "es": "Los primeros días es normal que duelan las yemas de los dedos. Mejor ratos cortos todos los días que una sesión larga: la piel se endurece en un par de semanas.",
+          "en": "For the first few days it's normal for your fingertips to hurt. Short sessions every day beat one long one: the skin toughens up in a couple of weeks."
+        },
+        {
+          "type": "text",
+          "es": "**Si tocas como zurdo**, todo va en espejo: la guitarra sobre la pierna izquierda, el mástil hacia la derecha, la mano derecha pisa y la izquierda rasguea. Necesitas una guitarra para zurdos, o una normal con las cuerdas puestas al revés.",
+          "en": "**If you play left-handed**, everything is mirrored: the guitar on your left leg, the neck to the right, your right hand frets and your left strums. You need a left-handed guitar, or a regular one restrung in reverse order."
+        }
+      ]
+    },
+    "semitonos": {
+      "es": { "title": "Tonos y semitonos", "summary": "La distancia entre dos notas, medida en trastes." },
+      "en": { "title": "Whole and half steps", "summary": "The distance between two notes, measured in frets." },
+      "blocks": [
+        { "type": "visual", "visual": "semitone-strip" },
+        {
+          "type": "text",
+          "es": "Pisa la 6ª cuerda en el traste 1 y después en el 2. Cada traste que avanzas sube la nota la distancia más pequeña que hay en la guitarra: un **semitono** (medio tono).",
+          "en": "Press the 6th string at fret 1, then at fret 2. Each fret you move up raises the note by the smallest step the guitar has: a **half step** (also called a semitone)."
+        },
+        {
+          "type": "text",
+          "es": "Dos trastes son un **tono**. Así de simple: 1 traste = 1 semitono, 2 trastes = 1 tono. Hacia el cuerpo la nota sube; hacia la cejuela, baja.",
+          "en": "Two frets make a **whole step** (a tone). It's that simple: 1 fret = 1 half step, 2 frets = 1 whole step. Toward the body the note goes up; toward the nut, it goes down."
+        },
+        { "type": "visual", "visual": "note-circle" },
+        {
+          "type": "text",
+          "es": "En total hay **12 notas** distintas. Si subes traste a traste por una cuerda, a los 12 trastes vuelves a la nota del principio, más aguda: la 6ª al aire es Mi, y en el traste 12 es Mi otra vez. Esa distancia se llama **octava**.",
+          "en": "There are **12 different notes** in all. Walk up a string fret by fret and after 12 frets you're back on the note you started from, only higher: the open 6th string is E, and at fret 12 it's E again. That distance is called an **octave**."
+        },
+        {
+          "type": "text",
+          "es": "Siete de esas 12 tienen nombre propio: Do, Re, Mi, Fa, Sol, La, Si (C, D, E, F, G, A, B). Las otras cinco están entre medio y se nombran a partir de una vecina, con **#** (sostenido: un semitono más arriba) o **b** (bemol: un semitono más abajo).",
+          "en": "Seven of those 12 have their own name: C, D, E, F, G, A, B (Do, Re, Mi, Fa, Sol, La, Si). The other five sit in between and are named after a neighbor, with **#** (sharp: a half step higher) or **b** (flat: a half step lower)."
+        },
+        {
+          "type": "text",
+          "es": "Por eso una misma nota puede tener dos nombres: la que está entre Fa y Sol es **Fa#** (un semitono sobre Fa) y también **Solb** (un semitono bajo Sol). Suenan igual; cuál ves depende de la tonalidad.",
+          "en": "That's why one note can have two names: the one between F and G is **F#** (a half step above F) and also **Gb** (a half step below G). They sound the same; which name you see depends on the key."
+        },
+        {
+          "type": "text",
+          "es": "Ojo: no todas las notas vecinas tienen una nota en medio. Entre **Mi y Fa** (E y F) y entre **Si y Do** (B y C) hay un solo semitono, un traste. Entre todas las demás hay un tono, dos trastes.",
+          "en": "Careful: not every pair of neighbors has a note in between. Between **E and F** and between **B and C** there's just a half step, one fret. Between all the others there's a whole step, two frets."
+        },
+        {
+          "type": "mnemonic",
+          "es": "1 traste = 1 semitono. 2 trastes = 1 tono.\nLas dos parejas sin nota en medio: **Mi-Fa** y **Si-Do**.",
+          "en": "1 fret = 1 half step. 2 frets = 1 whole step.\nThe two pairs with nothing in between: **E-F** and **B-C**."
+        },
+        {
+          "type": "mistake",
+          "es": "Buscar una nota entre Mi y Fa, o entre Si y Do. No la hay: un traste después de Mi ya es Fa, y un traste después de Si ya es Do.",
+          "en": "Looking for a note between E and F, or between B and C. There isn't one: one fret above E is already F, and one fret above B is already C."
+        }
+      ]
+    },
+    "notas-en-el-mastil": {
+      "es": { "title": "Las notas en el mástil", "summary": "Cómo encontrar cualquier nota en cualquier cuerda." },
+      "en": { "title": "Notes on the neck", "summary": "How to find any note on any string." },
+      "blocks": [
+        { "type": "visual", "visual": "note-finder" },
+        {
+          "type": "text",
+          "es": "Ya sabes qué nota suena cada cuerda al aire, y que cada traste sube un semitono. Con eso encuentras cualquier nota: parte de la cuerda al aire y cuenta hacia el cuerpo.",
+          "en": "You already know which note each open string plays, and that each fret raises it a half step. That's enough to find any note: start from the open string and count toward the body."
+        },
+        {
+          "type": "text",
+          "es": "Por ejemplo, ¿dónde está Sol (G) en la 6ª cuerda? Al aire es Mi. Fa está en el traste 1 (entre Mi y Fa no hay nota), Fa# en el 2 y **Sol en el 3**.",
+          "en": "For example, where's G on the 6th string? Open, it's E. F is at fret 1 (there's no note between E and F), F# at fret 2 and **G at fret 3**."
+        },
+        {
+          "type": "text",
+          "es": "Una misma nota aparece en varios lugares. Elige una en la figura y la verás en todas las cuerdas: mismo nombre, pero unas más graves y otras más agudas.",
+          "en": "The same note shows up in several places. Pick one in the figure and you'll see it on every string: same name, some lower and some higher."
+        },
+        {
+          "type": "text",
+          "es": "**Octavas.** En el traste 12 cada cuerda vuelve a su nota al aire, una octava más aguda, y desde ahí el mástil se repite: el traste 13 es como el 1, el 15 como el 3. La octava también está cerca: dos cuerdas más abajo y dos trastes más adelante (Sol en la 6ª, traste 3 → Sol en la 4ª, traste 5). Si llegas a la 2ª o la 1ª cuerda, son tres trastes.",
+          "en": "**Octaves.** At fret 12 every string is back to its open note, an octave higher, and from there the neck repeats: fret 13 is like fret 1, fret 15 like fret 3. The octave is also close by: two strings down and two frets up (G on the 6th, fret 3 → G on the 4th, fret 5). If you land on the 2nd or 1st string, it's three frets."
+        },
+        { "type": "visual", "visual": "fifth-fret" },
+        {
+          "type": "text",
+          "es": "**La regla del traste 5.** El traste 5 de una cuerda suena igual que la cuerda de abajo al aire: el traste 5 de la 6ª (Mi) es La, la 5ª al aire. Vale para todas menos la 3ª (Sol): ahí es el **traste 4** el que suena como la 2ª al aire (Si).",
+          "en": "**The 5th-fret rule.** Fret 5 on a string sounds the same as the string below it played open: fret 5 on the 6th (E) is A, the open 5th. It works on every string except the 3rd (G): there, **fret 4** is the one that sounds like the open 2nd (B)."
+        },
+        {
+          "type": "text",
+          "es": "Así también se afina de oído: con la 6ª ya afinada, pisa su traste 5 y ajusta la 5ª hasta que las dos suenen igual. Sigue así cuerda por cuerda. Sirve cuando no tienes afinador a mano, aunque el afinador es más preciso.",
+          "en": "That's also how you tune by ear: with the 6th in tune, press its fret 5 and adjust the 5th until both sound the same. Carry on string by string. It's handy when you don't have a tuner, though the tuner is more precise."
+        },
+        {
+          "type": "text",
+          "es": "**Los puntos del mástil.** Casi todas las guitarras tienen marcas en los trastes 3, 5, 7, 9 y dos en el 12, sobre el mástil o en su borde, que es el que ves al tocar. Úsalas de señal: si sabes que el punto es el traste 5, no hace falta contar desde la cejuela.",
+          "en": "**The dots on the neck.** Almost every guitar has markers at frets 3, 5, 7, 9 and two at 12, on the face of the neck or on its edge, which is the side you see while playing. Use them as landmarks: if you know the dot is fret 5, there's no need to count from the nut."
+        },
+        {
+          "type": "mnemonic",
+          "es": "Cuenta desde la cuerda al aire: un traste, un semitono.\nTraste 5 = la cuerda de abajo al aire (en la 3ª, traste 4). Traste 12 = la misma cuerda al aire, una octava más aguda.",
+          "en": "Count up from the open string: one fret, one half step.\nFret 5 = the string below, open (on the 3rd, fret 4). Fret 12 = the same string open, an octave higher."
+        },
+        {
+          "type": "mistake",
+          "es": "Usar el traste 5 también en la 3ª cuerda. Entre la 3ª y la 2ª hay un semitono menos que entre las demás, así que ahí la nota está en el traste 4. Por eso las octavas y las formas de los acordes se corren un traste al cruzar esa cuerda.",
+          "en": "Using fret 5 on the 3rd string too. The gap between the 3rd and the 2nd is a half step smaller than between the others, so there the note is at fret 4. That's why octaves and chord shapes shift by a fret when they cross that string."
+        },
+        { "type": "link", "to": "tuner" }
+      ]
+    },
+    "escala-mayor": {
+      "es": { "title": "La escala mayor", "summary": "Do, re, mi: el camino de siete notas detrás de casi todo." },
+      "en": { "title": "The major scale", "summary": "Do, re, mi: the seven-note path behind almost everything." },
+      "blocks": [
+        { "type": "visual", "visual": "scale-string" },
+        {
+          "type": "text",
+          "es": "Canta «do, re, mi, fa, sol, la, si, do». Esa subida de ocho notas es la **escala mayor**. Te suena conocida porque casi toda la música que escuchas está hecha con ella.",
+          "en": "Sing “do, re, mi, fa, sol, la, ti, do”. That climb of eight notes is the **major scale**. It sounds familiar because almost all the music you hear is made from it."
+        },
+        {
+          "type": "text",
+          "es": "En la guitarra se entiende mejor en una sola cuerda. Empieza en Do (C): pisa el traste 3 de la 5ª cuerda. Después sube al 5, al 7, al 8, al 10, al 12, al 14 y al 15. Esa última nota vuelve a ser Do, más aguda.",
+          "en": "On the guitar it's easiest to see on a single string. Start on C: press fret 3 of the 5th string. Then move up to 5, 7, 8, 10, 12, 14 and 15. That last note is C again, higher."
+        },
+        {
+          "type": "text",
+          "es": "Mira los saltos de un traste al siguiente: 2, 2, 1, 2, 2, 2, 1. Como viste en Tonos y semitonos, 2 trastes son un **tono** y 1 traste es un **semitono**. La escala mayor es siempre ese mismo camino: tono, tono, semitono, tono, tono, tono, semitono.",
+          "en": "Look at the jumps from one fret to the next: 2, 2, 1, 2, 2, 2, 1. As you saw in Whole and half steps, 2 frets are a **whole step** and 1 fret is a **half step**. The major scale is always that same path: whole, whole, half, whole, whole, whole, half."
+        },
+        {
+          "type": "text",
+          "es": "El camino no depende de dónde empieces. Sal de cualquier traste, repite los mismos saltos y tendrás la escala mayor de esa nota. Desde Sol (G), en el traste 3 de la 6ª cuerda, salen Sol, La, Si, Do, Re, Mi, Fa#, Sol (G, A, B, C, D, E, F#, G). Ese Fa# no lo eliges tú: lo pone el camino.",
+          "en": "The path doesn't depend on where you start. Begin on any fret, repeat the same jumps, and you have that note's major scale. From G, on fret 3 of the 6th string, you get G, A, B, C, D, E, F#, G. You don't choose that F#: the path puts it there."
+        },
+        {
+          "type": "mnemonic",
+          "es": "Dos, dos, uno; dos, dos, dos, uno.\nCuéntalo en trastes mientras subes por una cuerda. Si cantas do-re-mi encima, los saltos cortos caen entre mi y fa, y entre si y do.",
+          "en": "Two, two, one; two, two, two, one.\nCount it in frets as you climb one string. Sing do-re-mi over it and the short jumps land between mi and fa, and between ti and do."
+        },
+        {
+          "type": "text",
+          "es": "¿Para qué sirve? Las siete notas de la escala son la materia prima de todo lo demás. Los acordes se arman tomando notas de ella (lo verás en el próximo artículo), y la tonalidad de una canción es, en el fondo, la escala que usa.",
+          "en": "What is it for? The scale's seven notes are the raw material for everything else. Chords are built by taking notes from it (you'll see how in the next article), and a song's key is, underneath, the scale it uses."
+        },
+        {
+          "type": "mistake",
+          "es": "Subir siempre de dos en dos trastes. Sin los dos saltos de un traste, la escala suena extraña, como si no supiera dónde termina. Los semitonos van entre la 3ª y la 4ª nota, y entre la 7ª y la 8ª.",
+          "en": "Always climbing two frets at a time. Without its two one-fret jumps the scale sounds strange, as if it didn't know where to end. The half steps go between the 3rd and 4th notes, and between the 7th and 8th."
+        }
+      ]
+    },
+    "que-es-un-acorde": {
+      "es": { "title": "Qué es un acorde", "summary": "Tres notas que suenan juntas, y de dónde salen." },
+      "en": { "title": "What a chord is", "summary": "Three notes sounding together, and where they come from." },
+      "blocks": [
+        { "type": "visual", "visual": "scale-string", "triad": true },
+        {
+          "type": "text",
+          "es": "Un **acorde** son varias notas que suenan a la vez. Cuando rasgueas un Do (C), todas las cuerdas suenan juntas y tu oído las escucha como un solo sonido.",
+          "en": "A **chord** is several notes sounding at once. When you strum a C, all the strings ring together and your ear hears them as a single sound."
+        },
+        {
+          "type": "text",
+          "es": "¿Qué notas? Las del acorde básico salen de la escala mayor: tomas una, saltas una, tomas una, saltas una, tomas una. De Do, Re, Mi, Fa, Sol quedan **Do, Mi y Sol**: la 1ª, la 3ª y la 5ª nota de la escala.",
+          "en": "Which notes? A basic chord's come from the major scale: take one, skip one, take one, skip one, take one. From C, D, E, F, G you keep **C, E and G**: the 1st, 3rd and 5th notes of the scale."
+        },
+        {
+          "type": "text",
+          "es": "Cada una tiene su papel. La **1** es la nota que da el nombre: en Do, es Do. La **3** decide si el acorde suena alegre o triste (lo verás en Mayor y menor). La **5** le da cuerpo y firmeza. Los libros llaman tríada a un acorde de tres notas así; aquí basta con 1, 3 y 5.",
+          "en": "Each one has a job. The **1** is the note that gives the chord its name: in C, it's C. The **3** decides whether the chord sounds happy or sad (you'll see it in Major and minor). The **5** gives it body and weight. Books call a three-note chord like this a triad; here 1, 3 and 5 are enough."
+        },
+        { "type": "visual", "visual": "chord-tones" },
+        {
+          "type": "text",
+          "es": "Pero la guitarra tiene seis cuerdas, no tres. En el Do que ya tocas, de la 5ª a la 1ª cuerda suenan Do, Mi, Sol, Do, Mi: las mismas tres notas, dos de ellas repetidas más agudas. Repetir una nota más arriba no cambia el acorde, solo lo hace sonar más lleno.",
+          "en": "But the guitar has six strings, not three. In the C you already play, the 5th to 1st strings sound C, E, G, C, E: the same three notes, two of them repeated higher up. Repeating a note higher doesn't change the chord, it just makes it sound fuller."
+        },
+        {
+          "type": "text",
+          "es": "Pasa con todos los acordes abiertos. Mi (E) usa las seis cuerdas y tiene solo tres notas: Mi, Sol# y Si (E, G#, B). Cambia de acorde en la figura y cuenta: nunca hay más de tres nombres distintos.",
+          "en": "It's the same with every open chord. E uses all six strings and has only three notes: E, G# and B. Switch chords in the figure and count: there are never more than three different names."
+        },
+        {
+          "type": "mnemonic",
+          "es": "Toma una, salta una.\nDo, (re), Mi, (fa), Sol: en cualquier escala mayor, la 1, la 3 y la 5 forman su acorde.",
+          "en": "Take one, skip one.\nC, (D), E, (F), G: in any major scale, the 1, 3 and 5 make its chord."
+        },
+        {
+          "type": "mistake",
+          "es": "Creer que más cuerdas es más notas. Un Re (D) de cuatro cuerdas y un Mi (E) de seis tienen lo mismo: tres notas. Las cuerdas de más solo repiten.",
+          "en": "Thinking more strings means more notes. A four-string D and a six-string E have the same: three notes. The extra strings only repeat."
+        },
+        { "type": "link", "to": "chords" }
+      ]
+    },
+    "mayor-y-menor": {
+      "es": { "title": "Mayor y menor", "summary": "Una sola nota cambia el carácter de un acorde." },
+      "en": { "title": "Major and minor", "summary": "One note changes a chord's whole mood." },
+      "blocks": [
+        { "type": "visual", "visual": "major-minor" },
+        {
+          "type": "text",
+          "es": "Toca Mi (E) y después Mim (Em). El primero suena luminoso, abierto. El segundo, más oscuro, más triste. Esa es la diferencia entre un acorde **mayor** y uno **menor**, y la hace una sola nota.",
+          "en": "Play E and then Em. The first sounds bright and open. The second, darker and sadder. That's the difference between a **major** chord and a **minor** one, and a single note makes it."
+        },
+        {
+          "type": "text",
+          "es": "Como viste en Qué es un acorde, el acorde básico tiene tres notas: 1, 3 y 5. En el menor, la 1 y la 5 se quedan igual. Solo la **3** baja un traste, es decir, un semitono. En Mi es Sol# (G#); en Mim es Sol (G).",
+          "en": "As you saw in What a chord is, a basic chord has three notes: 1, 3 and 5. In the minor one, the 1 and the 5 stay put. Only the **3** drops one fret, a half step. In E it's G#; in Em it's G."
+        },
+        {
+          "type": "text",
+          "es": "En la guitarra se ve en los dedos. De Mi a Mim **levantas un dedo**: el que pisaba la 3ª cuerda en el traste 1. Esa cuerda queda al aire y suena Sol en lugar de Sol#.",
+          "en": "On the guitar you can see it in your fingers. From E to Em you **lift one finger**: the one pressing the 3rd string at fret 1. That string rings open and sounds G instead of G#."
+        },
+        {
+          "type": "text",
+          "es": "De La a Lam (A, Am), la nota de la 2ª cuerda pasa del traste 2 al 1: Do# baja a Do (C# a C). Los dedos se reacomodan, pero solo cambia esa nota. De Re a Rem (D, Dm), la de la 1ª cuerda pasa del 2 al 1: Fa# baja a Fa (F# a F). Siempre lo mismo: la tercera retrocede un traste.",
+          "en": "From A to Am, the 2nd string's note moves from fret 2 to fret 1: C# drops to C. Your fingers rearrange, but only that note changes. From D to Dm, the 1st string's note moves from 2 to 1: F# drops to F. Always the same: the third steps back one fret."
+        },
+        {
+          "type": "text",
+          "es": "El nombre lo avisa: un acorde menor lleva una **m** después de la nota. Lam, Mim, Rem (Am, Em, Dm). Sin la m, es mayor.",
+          "en": "The name tells you: a minor chord has an **m** after the note. Am, Em, Dm. Without the m, it's major."
+        },
+        {
+          "type": "mnemonic",
+          "es": "La tercera decide el ánimo.\nTercera arriba, mayor y luminoso. Tercera un traste abajo, menor y oscuro.",
+          "en": "The third sets the mood.\nThird up, major and bright. Third one fret down, minor and dark."
+        },
+        {
+          "type": "mistake",
+          "es": "Confundir la m de menor con el «maj» de otros acordes. Am es La menor. Amaj7 es otra cosa: un La mayor con una nota más (lo verás en Acordes con apellido). Una m sola, pegada a la nota, siempre es menor.",
+          "en": "Mixing up the m for minor with the “maj” in other chords. Am is A minor. Amaj7 is something else: an A major with one more note (you'll see it in Chords with a surname). A lone m right after the note always means minor."
+        },
+        { "type": "link", "to": "chords" }
+      ]
+    },
+    "acordes-con-apellido": {
+      "es": { "title": "Acordes con apellido", "summary": "Qué significan el 7, maj7, sus y add9 junto al nombre." },
+      "en": { "title": "Chords with a surname", "summary": "What the 7, maj7, sus and add9 after a name mean." },
+      "blocks": [
+        { "type": "visual", "visual": "chord-suffix" },
+        {
+          "type": "text",
+          "es": "Además de mayor y menor, verás nombres como La7, Domaj7 o Resus4 (A7, Cmaj7, Dsus4). Lo que va después de la nota es su **apellido**: dice qué le cambias al acorde básico. Casi siempre es una sola nota, que se suma o que reemplaza a otra.",
+          "en": "Besides major and minor, you'll see names like A7, Cmaj7 or Dsus4. What comes after the note is its **surname**: it says what you change in the basic chord. Almost always it's a single note, added or swapped in for another."
+        },
+        {
+          "type": "text",
+          "es": "**7:** suma una nota un tono por debajo de la que da el nombre. En La7 se suma Sol (G). Suena inquieto, con ganas de moverse a otro acorde; por eso suele aparecer justo antes de volver a casa.",
+          "en": "**7:** adds the note a whole step below the one that names the chord. In A7 it adds G. It sounds restless, eager to move to another chord; that's why it often shows up right before coming home."
+        },
+        {
+          "type": "text",
+          "es": "**maj7:** también suma una nota, pero solo un semitono por debajo de la que da el nombre. En Domaj7 se suma Si (B). Suena suave, como de ensueño. Ojo: maj7 y 7 suenan muy distinto.",
+          "en": "**maj7:** also adds a note, but only a half step below the one that names the chord. In Cmaj7 it adds B. It sounds soft, dreamy. Careful: maj7 and 7 sound very different."
+        },
+        {
+          "type": "text",
+          "es": "**m7:** un acorde menor con la nota del 7. Lam7 (Am7) es Lam más Sol. Suena relajado, menos triste que el menor solo.",
+          "en": "**m7:** a minor chord with the 7's note. Am7 is Am plus G. It sounds relaxed, less sad than the plain minor."
+        },
+        {
+          "type": "text",
+          "es": "**sus2 y sus4:** cambian la 3 por otra nota, un tono más abajo (sus2) o un semitono más arriba (sus4). Sin la 3, el acorde no es ni mayor ni menor: suena abierto, en suspenso, como una pregunta. Muchas veces se resuelve volviendo al acorde normal.",
+          "en": "**sus2 and sus4:** swap the 3 for another note, a whole step lower (sus2) or a half step higher (sus4). Without its 3 the chord is neither major nor minor: it sounds open, suspended, like a question. It often resolves by going back to the plain chord."
+        },
+        {
+          "type": "text",
+          "es": "**add9:** suma la nota que sigue a la 1 en la escala, sin quitar nada. En Doadd9 (Cadd9) se suma Re (D). Le da brillo, un destello.",
+          "en": "**add9:** adds the note right after the 1 in the scale, without taking anything away. In Cadd9 it adds D. It gives the chord sparkle."
+        },
+        {
+          "type": "mnemonic",
+          "es": "Nombre y apellido.\nLa nota dice quién es el acorde; el apellido, qué nota le cambias. 7 y maj7 suman, sus cambia la 3, add9 suma brillo.",
+          "en": "First name and surname.\nThe note says who the chord is; the surname, which note you change. 7 and maj7 add, sus swaps the 3, add9 adds sparkle."
+        },
+        {
+          "type": "mistake",
+          "es": "Pensar que un acorde con apellido es más difícil. Muchos son más fáciles que el básico: Mim7 (Em7) se toca con un solo dedo, y Domaj7 es un Do con un dedo menos. Y si todavía no sabes uno, puedes tocar el básico en su lugar (La en vez de La7): suena más simple, pero no está mal.",
+          "en": "Thinking a chord with a surname is harder. Many are easier than the plain one: Em7 takes a single finger, and Cmaj7 is a C with one finger less. And if you don't know one yet, you can play the plain chord instead (A for A7): it sounds simpler, but it isn't wrong."
+        },
+        { "type": "link", "to": "chords" }
+      ]
+    },
+    "pulso": {
+      "es": { "title": "El pulso y el tempo", "summary": "El latido de la música y cómo se mide su velocidad." },
+      "en": { "title": "Beat and tempo", "summary": "The music's heartbeat and how its speed is measured." },
+      "blocks": [
+        { "type": "visual", "visual": "rhythm-pulse" },
+        {
+          "type": "text",
+          "es": "Casi toda la música tiene un **pulso**: un golpe parejo que se repite, como un latido. Es lo que marcas con el pie sin pensarlo cuando escuchas una canción que te gusta.",
+          "en": "Almost all music has a **beat**: an even pulse that keeps repeating, like a heartbeat. It's what your foot taps without thinking when you hear a song you like."
+        },
+        {
+          "type": "text",
+          "es": "El **tempo** es qué tan rápido va ese pulso. Se mide en **BPM**, pulsos por minuto (del inglés beats per minute). A 60 BPM hay un pulso por segundo, como el segundero de un reloj; a 120 BPM, dos por segundo.",
+          "en": "**Tempo** is how fast that beat goes. It's measured in **BPM**, beats per minute. At 60 BPM there's one beat per second, like a clock's second hand; at 120 BPM, two per second."
+        },
+        {
+          "type": "text",
+          "es": "Pulsa Iniciar y mueve el deslizador: con números bajos los pulsos se separan, con números altos se juntan. Golpea el piso con el pie junto con el punto. Así el pulso se siente en el cuerpo, no solo en la cabeza.",
+          "en": "Press Start and move the slider: low numbers spread the beats apart, high numbers bunch them together. Tap your foot on the floor along with the dot. That way you feel the beat in your body, not just in your head."
+        },
+        {
+          "type": "text",
+          "es": "Más lento es más fácil. Un cambio de acorde que a 120 BPM se te escapa, a 60 BPM te da tiempo de prepararlo. Por eso conviene **practicar lento primero**: tocar limpio y a tiempo, y subir el tempo de a poco cuando ya sale sin pensar.",
+          "en": "Slower is easier. A chord change that gets away from you at 120 BPM gives you time to get ready at 60. That's why it pays to **practice slow first**: play it clean and in time, then raise the tempo little by little once it comes out without thinking."
+        },
+        {
+          "type": "text",
+          "es": "Un **metrónomo** es un reloj que hace clic en cada pulso. Te mantiene honesto: sin él, casi todos aceleramos en las partes fáciles y frenamos en las difíciles. PlainChord tiene uno en el menú, en **Metrónomo**: queda flotando sobre la página y sigue sonando aunque cambies de página. Puedes elegir el tempo con el deslizador o marcarlo tú con **Marcar**, tocando el botón al ritmo que quieras.",
+          "en": "A **metronome** is a clock that clicks on every beat. It keeps you honest: without one, almost everyone speeds up in the easy parts and slows down in the hard ones. PlainChord has one in the menu, under **Metronome**: it floats over the page and keeps ticking even when you change pages. Set the tempo with the slider, or tap it in yourself with **Tap**, pressing the button at the speed you want."
+        },
+        {
+          "type": "text",
+          "es": "Al reproducir una tablatura, sus herramientas de práctica también tienen **Metrónomo**: un clic que sigue a la tablatura, incluso si bajas la velocidad.",
+          "en": "When you play a tab, its practice tools have a **Metronome** too: a click that follows the tab, even when you slow it down."
+        },
+        {
+          "type": "mnemonic",
+          "es": "60 BPM = un pulso por segundo.\nEl doble de número, el doble de rápido.",
+          "en": "60 BPM = one beat per second.\nDouble the number, double the speed."
+        },
+        {
+          "type": "mistake",
+          "es": "Acelerar sin darte cuenta. Cuando algo sale bien, la mano se apura; cuando viene un cambio difícil, frena. Toca con el metrónomo y fíjate si tus golpes caen justo sobre el clic, no antes ni después.",
+          "en": "Speeding up without noticing. When something goes well, the hand rushes; when a hard change is coming, it slows down. Play with the metronome and check that your strums land right on the click, not before or after it."
+        },
+        { "type": "link", "to": "tab" }
+      ]
+    },
+    "compas": {
+      "es": { "title": "El compás", "summary": "Cómo se agrupan los pulsos y cómo contarlos." },
+      "en": { "title": "Bars and time", "summary": "How beats group together and how to count them." },
+      "blocks": [
+        { "type": "visual", "visual": "rhythm-count" },
+        {
+          "type": "text",
+          "es": "Los pulsos no llegan sueltos: se agrupan de a pocos, y el primero de cada grupo pesa un poco más. Cada grupo es un **compás**.",
+          "en": "Beats don't come one by one: they group together, and the first of each group weighs a little more. Each group is a **bar** (also called a measure)."
+        },
+        {
+          "type": "text",
+          "es": "El más común es el de **4/4**: cuatro pulsos por compás. Se cuenta **1, 2, 3, 4, 1, 2, 3, 4…**, con el 1 un poco más fuerte. En la figura, el clic del 1 suena más agudo que los demás.",
+          "en": "The most common is **4/4**: four beats per bar. You count **1, 2, 3, 4, 1, 2, 3, 4…**, with the 1 a little stronger. In the figure, the 1's click is higher than the others."
+        },
+        {
+          "type": "text",
+          "es": "El de **3/4** tiene tres: **1, 2, 3, 1, 2, 3…** Es el compás del vals, y se siente como un balanceo. Cambia entre 4/4 y 3/4 y escucha cómo el 1 llega antes.",
+          "en": "**3/4** has three: **1, 2, 3, 1, 2, 3…** It's the waltz's time, and it feels like swaying. Switch between 4/4 and 3/4 and hear the 1 come around sooner."
+        },
+        {
+          "type": "text",
+          "es": "En una tablatura, los compases son las **líneas verticales** que cruzan las seis cuerdas: lo que queda entre dos líneas es un compás. Como viste en Cómo leer una tablatura, se lee de izquierda a derecha, compás por compás.",
+          "en": "In a tab, the bars are the **vertical lines** across all six strings: whatever sits between two lines is one bar. As you saw in How to read a tab, you read it left to right, bar by bar."
+        },
+        {
+          "type": "text",
+          "es": "A veces hay que tocar entre un pulso y el siguiente. Para eso se cuenta con una **«y»** en medio: **1 y 2 y 3 y 4 y**. Los números caen sobre el pulso, y cada «y» justo a mitad de camino hacia el siguiente. Elige **Con «y»** en la figura y cuenta en voz alta junto con los clics.",
+          "en": "Sometimes you need to play between one beat and the next. For that you count with an **“and”** in the middle: **1 and 2 and 3 and 4 and**, written 1 & 2 & 3 & 4 &. The numbers land on the beat, and each “and” exactly halfway to the next one. Pick **With “&”** in the figure and count out loud along with the clicks."
+        },
+        {
+          "type": "text",
+          "es": "En los libros, una nota que dura un pulso se llama **negra** y una que dura medio, **corchea**. Para tocar no necesitas los nombres: basta con contar.",
+          "en": "In books, a note that lasts one beat is a **quarter note** and one that lasts half a beat is an **eighth note**. You don't need the names to play: counting is enough."
+        },
+        {
+          "type": "mnemonic",
+          "es": "Cuenta en voz alta mientras tocas.\nSi el 1 cae siempre en el mismo lugar, vas a tiempo.",
+          "en": "Count out loud while you play.\nIf the 1 always lands in the same place, you're in time."
+        },
+        {
+          "type": "mistake",
+          "es": "Contar más rápido al agregar las «y». Las «y» van **entre** los pulsos, no los empujan: el 1, 2, 3, 4 sigue al mismo tempo, solo que ahora dices el doble de palabras.",
+          "en": "Counting faster once you add the “and”s. They go **between** the beats, they don't push them: 1, 2, 3, 4 keeps the same tempo, you just say twice as many words."
+        },
+        { "type": "link", "to": "tab" }
+      ]
+    },
+    "rasgueo": {
+      "es": { "title": "Rasguear", "summary": "Abajo, arriba y la mano que nunca se detiene." },
+      "en": { "title": "Strumming", "summary": "Down, up, and the hand that never stops." },
+      "blocks": [
+        { "type": "visual", "visual": "rhythm-strum" },
+        {
+          "type": "text",
+          "es": "Para rasguear, la mano que rasguea sube y baja por las cuerdas como un **péndulo**. Contando como viste en El compás: **abajo en cada número, arriba en cada «y»**. 1 abajo, y arriba, 2 abajo, y arriba…",
+          "en": "To strum, your strumming hand swings down and up across the strings like a **pendulum**. Counting as you saw in Bars and time: **down on every number, up on every “and”**. 1 down, and up, 2 down, and up…"
+        },
+        {
+          "type": "text",
+          "es": "El truco: **la mano nunca se detiene**. Sigue bajando y subiendo aunque no toque nada. Cuando un golpe no debe sonar, la mano pasa igual, un poco separada de las cuerdas: es un **golpe fantasma**. Así cada golpe que sí suena cae solo en su lugar.",
+          "en": "The trick: **the hand never stops**. It keeps going down and up even when it plays nothing. When a stroke shouldn't sound, the hand passes anyway, just clear of the strings: that's a **ghost strum**. That way every stroke that does sound falls into place by itself."
+        },
+        {
+          "type": "text",
+          "es": "En la figura, las flechas enteras tocan las cuerdas y las punteadas pasan sin tocarlas. Son las mismas flechas que dibujan las tablaturas que genera PlainChord: hacia abajo para un rasgueo hacia abajo, hacia arriba para uno hacia arriba.",
+          "en": "In the figure, solid arrows hit the strings and dotted ones pass without touching them. They're the same arrows PlainChord's generated tabs draw: pointing down for a downstroke, up for an upstroke."
+        },
+        { "type": "text", "es": "Tres patrones para empezar, de menos a más:", "en": "Three patterns to start with, from easiest up:" },
+        {
+          "type": "text",
+          "es": "**Abajo:** un golpe hacia abajo en cada pulso: 1, 2, 3, 4. Entre golpe y golpe la mano sube sin tocar.",
+          "en": "**Downs:** one downstroke on every beat: 1, 2, 3, 4. Between strokes the hand comes back up without touching."
+        },
+        {
+          "type": "text",
+          "es": "**Abajo-arriba:** ocho golpes por compás, abajo en los números y arriba en las «y». Es el péndulo completo, sin fantasmas.",
+          "en": "**Down-up:** eight strokes per bar, down on the numbers and up on the “and”s. It's the whole pendulum, no ghosts."
+        },
+        {
+          "type": "text",
+          "es": "**Mixto:** ↓ ↓↑ ↑↓↑. Abajo en el 1, abajo-arriba en el 2, el 3 es un fantasma (la mano baja sin tocar) y sigue arriba, abajo, arriba. Es uno de los patrones más comunes, y el que usa el estilo **Rasgueo** cuando generas una tablatura desde la biblioteca de acordes.",
+          "en": "**Mixed:** ↓ ↓↑ ↑↓↑. Down on 1, down-up on 2, a ghost on 3 (the hand comes down without touching), then up, down, up. It's one of the most common patterns, and the one the **Strumming** style uses when you generate a tab from the chord library."
+        },
+        {
+          "type": "text",
+          "es": "Rasguea desde la **muñeca**, no desde el codo: el brazo acompaña, pero el giro lo da la muñeca, como sacudiendo agua de la mano. Sujeta la púa firme pero suelta, para que ceda un poco al cruzar las cuerdas. Hacia arriba basta con rozar las tres o cuatro más delgadas.",
+          "en": "Strum from the **wrist**, not the elbow: the arm comes along, but the wrist does the turning, like shaking water off your hand. Hold the pick firm but loose, so it gives a little as it crosses the strings. On the way up, brushing the three or four thinnest strings is enough."
+        },
+        {
+          "type": "mnemonic",
+          "es": "Abajo en el número, arriba en la «y».\nLa mano es un péndulo: si se detiene, se pierde el tiempo.",
+          "en": "Down on the number, up on the “and”.\nThe hand is a pendulum: if it stops, you lose the time."
+        },
+        {
+          "type": "mistake",
+          "es": "Detener la mano en los golpes que no suenan. Si paras a esperar, el siguiente golpe llega tarde o en la dirección equivocada. Deja que la mano siga yendo y viniendo; solo aléjala un poco de las cuerdas.",
+          "en": "Stopping the hand on the strokes that don't sound. If you stop and wait, the next stroke comes late or in the wrong direction. Let the hand keep swinging; just move it a little away from the strings."
+        },
+        { "type": "link", "to": "chords" }
+      ]
+    },
+    "progresiones": {
+      "es": { "title": "Progresiones comunes", "summary": "Los caminos de acordes que se repiten en miles de canciones." },
+      "en": { "title": "Common progressions", "summary": "The chord paths that repeat across thousands of songs." },
+      "blocks": [
+        { "type": "visual", "visual": "progressions" },
+        {
+          "type": "text",
+          "es": "Una **progresión** es la serie de acordes que una canción repite. Algunas aparecen en miles de canciones, y se escriben con los números de la tonalidad en vez de con nombres: I–IV–V, I–V–vi–IV… Así cada una es una **forma** que sirve en cualquier tonalidad.",
+          "en": "A **progression** is the series of chords a song repeats. Some show up in thousands of songs, and they're written with the key's numbers instead of names: I–IV–V, I–V–vi–IV… That makes each one a **shape** that works in any key."
+        },
+        {
+          "type": "text",
+          "es": "Para tocar una forma en una tonalidad, cambia cada número por su acorde. En Sol (G), I–V–vi–IV es Sol, Re, Mim, Do (G, D, Em, C). En Do (C) es Do, Sol, Lam, Fa (C, G, Am, F). Otros acordes, el mismo viaje.",
+          "en": "To play a shape in a key, swap each number for its chord. In G, I–V–vi–IV is G, D, Em, C. In C it's C, G, Am, F. Different chords, the same trip."
+        },
+        {
+          "type": "text",
+          "es": "Por qué suenan bien: todas hacen el recorrido que viste en Qué es una tonalidad. Salen de casa (I, o vi, que descansa parecido), se alejan (IV o ii, la preparación), llegan a la tensión (V) y vuelven. Como se tocan en bucle, el último acorde siempre te lleva de nuevo al primero.",
+          "en": "Why they sound good: they all make the trip you saw in What a key is. They leave home (I, or vi, which rests in a similar way), move away (IV or ii, the build-up), reach the tension (V) and come back. Since they're played in a loop, the last chord always leads you back to the first."
+        },
+        {
+          "type": "text",
+          "es": "**I–IV–V** es la más simple: tres acordes. **I–V–vi–IV** y **vi–IV–I–V** usan los mismos cuatro acordes, pero la segunda empieza en el menor y suena más melancólica. **I–vi–IV–V** tiene aire de balada antigua. **ii–V–I** es corta: preparación, tensión y casa, ideal para cerrar una frase.",
+          "en": "**I–IV–V** is the simplest: three chords. **I–V–vi–IV** and **vi–IV–I–V** use the same four chords, but the second starts on the minor one and sounds more wistful. **I–vi–IV–V** has an old-ballad feel. **ii–V–I** is short: build-up, tension and home, made for closing a phrase."
+        },
+        {
+          "type": "text",
+          "es": "Escúchalas en la figura: elige una forma y una tonalidad y pulsa En bucle; el acorde que suena se marca. Prueba la misma forma en dos tonalidades: suena igual, solo más aguda o más grave.",
+          "en": "Hear them in the figure: pick a shape and a key and press Loop; the chord that's sounding is marked. Try the same shape in two keys: it sounds the same, only higher or lower."
+        },
+        {
+          "type": "text",
+          "es": "Debajo de los diagramas está la dificultad de cada cambio, la misma marca de la biblioteca de acordes (la viste en La dificultad de un cambio). Incluye el cambio del último acorde al primero, que también tocas en cada vuelta.",
+          "en": "Under the diagrams is how hard each change is, the same mark as in the chord library (you saw it in How hard a chord change is). It includes the change from the last chord back to the first, which you also play on every lap."
+        },
+        {
+          "type": "mnemonic",
+          "es": "Los números son el camino; la tonalidad, el lugar.\nAprende el camino una vez y llévalo a cualquier lugar.",
+          "en": "The numbers are the path; the key is the place.\nLearn the path once and take it anywhere."
+        },
+        {
+          "type": "mistake",
+          "es": "Practicar la progresión de principio a fin y olvidar la vuelta. El cambio del último acorde al primero se toca en cada repetición, y suele ser el que se traba. Practica en bucle, despacio, y aísla primero el cambio más difícil.",
+          "en": "Practicing the progression start to finish and forgetting the way back. The change from the last chord to the first happens on every repeat, and it's often the one that snags. Practice in a loop, slowly, and work on the hardest change on its own first."
+        },
+        {
+          "type": "text",
+          "es": "Si una tonalidad te deja un cambio Difícil, prueba la misma forma en otra. ii–V–I en Sol es Lam, Re, Sol (Am, D, G), todos sin cejilla; en Mi es Fa#m, Si, Mi (F#m, B, E), con dos cejillas.",
+          "en": "If a key leaves you with a Hard change, try the same shape in another. ii–V–I in G is Am, D, G, no barres at all; in E it's F#m, B, E, with two barres."
+        },
+        {
+          "type": "text",
+          "es": "El enlace de la figura abre la biblioteca de acordes con la progresión ya escrita. Ahí la ves en grande, la escuchas y puedes generar una tablatura para practicarla con ritmo.",
+          "en": "The link in the figure opens the chord library with the progression already typed in. There you can see it full size, hear it, and generate a tab to practice it in rhythm."
+        },
+        { "type": "link", "to": "chords" }
+      ]
+    },
+    "capo": {
+      "es": { "title": "El capo y el cambio de tonalidad", "summary": "Cómo llevar los mismos acordes más arriba o más abajo." },
+      "en": { "title": "The capo and changing key", "summary": "How to move the same chords higher or lower." },
+      "blocks": [
+        { "type": "visual", "visual": "capo" },
+        {
+          "type": "text",
+          "es": "Un **capo** es una barra con una pinza que aprietas sobre un traste, de lado a lado del mástil. Hace lo que haría un dedo pisando las seis cuerdas a la vez: las acorta, y desde ahí funciona como una cejuela nueva. Algunos le dicen cejilla, pero en esta guía la cejilla es la que haces con el dedo, como viste en X, O y la cejilla.",
+          "en": "A **capo** is a bar with a clamp that you tighten across one fret, from one side of the neck to the other. It does what a finger pressing all six strings at once would do: it shortens them, and from there on it works as a new nut. Don't mix it up with a barre, which you make with your finger, as you saw in X, O and the barre."
+        },
+        {
+          "type": "text",
+          "es": "Como viste en Tonos y semitonos, cada traste sube medio tono. Con el capo en el traste 1, todas las cuerdas suenan medio tono más agudas; en el 2, un tono; y así. Y con las cuerdas sube todo lo que toques.",
+          "en": "As you saw in Whole and half steps, each fret goes up a half step. With the capo on fret 1, every string sounds a half step higher; on fret 2, a whole step; and so on. And with the strings, everything you play goes up too."
+        },
+        {
+          "type": "text",
+          "es": "Lo bueno: tus dedos no cambian. Pisas la misma forma de siempre, contando los trastes desde el capo, y el acorde sale más agudo. La forma de Sol (G) con el capo en el traste 2 suena como La (A). Se dice «forma de Sol, capo 2». Mueve el capo en la figura y mira cómo cambia el nombre de lo que suena mientras la forma sigue igual.",
+          "en": "The good part: your fingers don't change. You press the same shape as always, counting frets from the capo, and the chord comes out higher. The G shape with the capo on fret 2 sounds as A. People say “G shape, capo 2”. Slide the capo in the figure and watch the name of what sounds change while the shape stays put."
+        },
+        {
+          "type": "text",
+          "es": "Lo mismo vale para una progresión entera: Sol, Do, Re (G, C, D) con capo 2 suena como La, Re, Mi (A, D, E). Cambiaste de tonalidad sin aprender ni un acorde nuevo.",
+          "en": "The same goes for a whole progression: G, C, D with capo 2 sounds as A, D, E. You changed key without learning a single new chord."
+        },
+        {
+          "type": "text",
+          "es": "Para qué sirve: para **cantar** cómodo, porque si una canción te queda grave, subes el capo hasta que tu voz encaje. Y para **tocar con formas fáciles** en tonalidades difíciles: Si bemol (Bb) pide cejilla, pero es la forma de La (A) con capo 1.",
+          "en": "What it's for: **singing** comfortably, because if a song sits too low for you, you move the capo up until your voice fits. And **playing easy shapes** in hard keys: Bb needs a barre, but it's the A shape with capo 1."
+        },
+        {
+          "type": "mnemonic",
+          "es": "Cada traste de capo, medio tono más arriba.\nLa forma es lo que pisas; el nombre, lo que suena.",
+          "en": "Each fret of capo, a half step higher.\nThe shape is what you press; the name is what sounds."
+        },
+        {
+          "type": "mistake",
+          "es": "Contar los trastes desde la cejuela con el capo puesto. Con capo, el traste 1 de un diagrama es el primero después del capo. Y el capo va justo detrás de la barra del traste, como un dedo; si queda lejos, las cuerdas zumban.",
+          "en": "Counting frets from the nut with the capo on. With a capo, fret 1 in a diagram is the first one after the capo. And the capo goes just behind the fret wire, like a finger; too far back and the strings buzz."
+        },
+        {
+          "type": "text",
+          "es": "Sin capo también puedes cambiar de tonalidad: **transportar** es mover cada acorde la misma cantidad de medios tonos. Para subir dos: Sol pasa a La, Do a Re, Re a Mi y Mim a Fa#m (G a A, C a D, D a E, Em a F#m). Un menor sigue siendo menor; solo cambia el nombre.",
+          "en": "You can change key without a capo too: **transposing** means moving every chord the same number of half steps. To go up two: G becomes A, C becomes D, D becomes E and Em becomes F#m. A minor chord stays minor; only the name changes."
+        },
+        {
+          "type": "text",
+          "es": "Para contar, recorre las doce notas un paso por medio tono: Do, Do#, Re, Re#, Mi, Fa, Fa#, Sol, Sol#, La, La#, Si (C, C#, D, D#, E, F, F#, G, G#, A, A#, B). Entre Mi y Fa, y entre Si y Do, no hay nada en medio. La diferencia con el capo: transportando, los acordes nuevos pueden traer formas nuevas, a veces con cejilla.",
+          "en": "To count, walk the twelve notes one step per half step: C, C#, D, D#, E, F, F#, G, G#, A, A#, B. There's nothing between E and F, or between B and C. The difference from the capo: when you transpose, the new chords may bring new shapes, sometimes with a barre."
+        },
+        {
+          "type": "text",
+          "es": "Con capo o sin él, los números (I, IV, V…) no cambian: la progresión tiene la misma forma, solo en otro lugar.",
+          "en": "With a capo or without, the numbers (I, IV, V…) don't change: the progression keeps its shape, just somewhere else."
         },
         { "type": "link", "to": "chords" }
       ]

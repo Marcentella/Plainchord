@@ -39,5 +39,5 @@ export function useChordSound() {
   /** 0-1 while the first click downloads the soundfont, else null (see components/LoadOutline.tsx). */
   const progress = loading ? audio.progress : null;
 
-  return { play, prepare, start, progress };
+  return { play, prepare, start, stop: audio.stop, progress };
 }

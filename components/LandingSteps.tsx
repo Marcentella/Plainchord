@@ -6,6 +6,7 @@ import { CheckIcon } from "@phosphor-icons/react";
 import ChordDiagram from "@/components/ChordDiagram";
 import ChordName from "@/components/ChordName";
 import TransitionBadge from "@/components/TransitionBadge";
+import TunerGauge from "@/components/TunerGauge";
 import { findChord } from "@/lib/chords";
 import { transitionDifficulty } from "@/lib/transitionDifficulty";
 import { href, type PageId } from "@/i18n/routes";
@@ -20,23 +21,6 @@ const PLAY = ["G", "D", "Em", "C"];
 
 // A plain G arpeggio of our own — never a song's tab (see the no-hosting rule).
 const TAB = ["e|---------3--|", "B|-------0----|", "G|-----0------|", "D|---0--------|", "A|------------|", "E|-3----------|"];
-
-function Tuner() {
-  return (
-    <svg viewBox="0 0 160 96" width={160} height={96} aria-hidden>
-      <path d="M 20 86 A 60 60 0 0 1 140 86" fill="none" stroke="var(--line)" strokeWidth={2} />
-      {[-60, -40, -20, 20, 40, 60].map((a) => (
-        <line key={a} x1={80} y1={30} x2={80} y2={36} stroke="var(--muted)" strokeWidth={1.5} transform={`rotate(${a} 80 86)`} />
-      ))}
-      <line x1={80} y1={22} x2={80} y2={34} stroke="var(--difficulty-facil)" strokeWidth={2.5} />
-      <line className="loop-needle" x1={80} y1={86} x2={80} y2={34} stroke="var(--foreground)" strokeWidth={2} strokeLinecap="round" />
-      <circle cx={80} cy={86} r={4} fill="var(--foreground)" />
-      <text className="loop-note" x={80} y={70} textAnchor="middle" fontSize={20} fontWeight={500}>
-        E
-      </text>
-    </svg>
-  );
-}
 
 function HardChange() {
   return (
@@ -76,7 +60,7 @@ function Tab() {
 }
 
 const STEPS: { title: TKey; body: TKey; visual: React.ReactNode; page?: PageId }[] = [
-  { title: "landing.step1Title", body: "landing.step1Body", visual: <Tuner /> },
+  { title: "landing.step1Title", body: "landing.step1Body", visual: <TunerGauge note="E" needleClassName="loop-needle" noteClassName="loop-note" /> },
   { title: "landing.step2Title", body: "landing.step2Body", visual: <div className="loop-fingers" aria-hidden><ChordDiagram chord={G} size={88} /></div>, page: "chords" },
   { title: "landing.step3Title", body: "landing.step3Body", visual: <HardChange />, page: "chords" },
   { title: "landing.step4Title", body: "landing.step4Body", visual: <PlayAlong />, page: "chords" },
