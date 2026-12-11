@@ -330,30 +330,50 @@ export function Posture() {
  * Each finger is one bent capsule (knuckle, forward, down, back), drawn
  * under the back of the hand so only the curl shows.
  */
+// Traced from photos of a real hand (seen from the thumb side), in the
+// photos' own pixels: 1 the pick on the curled index with the thumb still
+// up, 2 the thumb down on it with only the tip showing.
+const PICK_HANDS = [
+  {
+    viewBox: "70 138 480 400",
+    handFill: "M540,305 C515,292 490,282 470,265 C440,240 410,212 385,195 C360,175 335,160 305,157 C285,158 262,167 240,177 C205,190 170,203 140,218 C115,230 95,240 86,258 C80,280 82,320 90,348 C100,380 115,410 135,428 C160,450 190,466 225,472 C245,475 265,470 285,458 C295,452 305,446 312,446 C322,452 335,468 355,478 C380,488 405,494 430,502 C460,510 495,515 530,522 Z",
+    hand: ["M540,305 C515,292 490,282 470,265 C440,240 410,212 385,195 C360,175 335,160 305,157 C285,158 262,167 240,177 C205,190 170,203 140,218 C115,230 95,240 86,258 C80,280 82,320 90,348 C100,380 115,410 135,428 C160,450 190,466 225,472 C245,475 265,470 285,458 C295,452 305,446 312,446 C322,452 335,468 355,478 C380,488 405,494 430,502 C460,510 495,515 530,522"],
+    creases: ["M86,338 C96,342 108,344 118,342", "M236,393 C265,388 305,388 330,397 C342,405 344,428 333,442", "M285,420 C292,430 296,440 300,448", "M288,214 C280,245 282,290 292,326", "M372,362 C390,380 400,400 404,425", "M430,296 C455,308 480,310 505,304", "M168,294 C185,300 210,302 232,300"],
+    pick: "M119,328 C160,330 205,336 234,345 C236,354 232,364 226,374 C214,400 200,428 190,444 C185,451 178,450 172,443 C150,415 130,385 121,355 C117,343 116,333 119,328 Z",
+    thumbFill: "M430,296 C400,276 372,258 345,243 C310,222 275,205 240,197 C210,191 180,192 162,198 C148,206 141,228 141,252 C141,275 147,292 160,302 C190,314 235,318 280,324 C320,330 350,344 372,362 L440,362 L440,296 Z",
+    thumb: "M430,296 C400,276 372,258 345,243 C310,222 275,205 240,197 C210,191 180,192 162,198 C148,206 141,228 141,252 C141,275 147,292 160,302 C190,314 235,318 280,324 C320,330 350,344 372,362",
+    nail: "M166,209 C192,203 218,204 234,211 C247,219 251,238 250,250 C249,266 243,279 231,284 C208,289 184,288 166,283 C158,268 158,224 166,209 Z",
+  },
+  {
+    viewBox: "78 118 480 400",
+    handFill: "M548,306 C530,300 510,282 495,268 C470,240 440,210 410,186 C385,166 360,148 335,142 C315,140 295,145 275,152 C240,165 200,184 165,202 C135,217 110,232 100,250 C94,262 96,280 104,292 L140,370 C160,405 185,432 215,448 C240,460 275,462 300,452 C315,446 325,436 335,425 C348,428 360,440 375,447 C400,463 430,480 460,488 C490,494 520,491 548,480 Z",
+    hand: ["M548,306 C530,300 510,282 495,268 C470,240 440,210 410,186 C385,166 360,148 335,142 C315,140 295,145 275,152 C240,165 200,184 165,202 C135,217 110,232 100,250 C94,262 96,280 104,292", "M140,370 C160,405 185,432 215,448 C240,460 275,462 300,452 C315,446 325,436 335,425 C348,428 360,440 375,447 C400,463 430,480 460,488 C490,494 520,491 548,480"],
+    creases: ["M240,222 C236,236 238,252 246,266", "M325,234 C322,248 325,265 332,280", "M232,398 C260,404 300,404 332,396", "M335,425 C330,412 332,402 338,395", "M250,286 C244,305 244,330 252,352", "M412,349 C440,344 462,334 480,320"],
+    pick: "M140,352 L238,377 C228,398 213,416 199,425 C191,430 184,428 179,421 C163,400 150,378 140,352 Z",
+    thumbFill: "M470,248 C430,255 380,268 330,280 C280,286 230,278 190,268 C160,262 125,262 105,270 C95,280 91,295 94,310 C96,325 104,335 115,340 C150,352 190,358 230,362 C280,366 330,364 375,358 C410,352 440,340 470,320 Z",
+    thumb: "M494,266 C484,254 477,249 470,248 C430,255 380,268 330,280 C280,286 230,278 190,268 C160,262 125,262 105,270 C95,280 91,295 94,310 C96,325 104,335 115,340 C150,352 190,358 230,362 C280,366 330,364 375,358 C395,355 405,352 412,349",
+    nail: "M106,271 C135,264 165,263 180,267 C192,272 197,290 197,305 C197,320 192,333 180,337 C155,342 128,340 110,333",
+  },
+];
+
 export function PickGrip() {
   const t = useT();
-  const finger = (dx: number, dy: number) => `M${110 + dx},${46 + dy} L${46 + dx},${48 + dy} L${38 + dx},${78 + dy} L${60 + dx},${92 + dy}`;
-  const PICK = "M41,87 C47,81 73,81 77,87 C80,92 70,110 62,122 C60,125 58,125 56,122 C48,110 38,92 41,87 Z";
-  const LINE = { stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", fill: "none" } as const;
-  const frame = (withThumb: boolean, caption: TKey, n: number) => (
+  const LINE = { stroke: "currentColor", fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
+  const frame = (hand: (typeof PICK_HANDS)[number], caption: TKey, n: number) => (
     <div className="flex flex-1 flex-col items-center gap-2">
-      <svg viewBox="20 22 160 126" className="w-full max-w-44 text-foreground" aria-hidden>
-        {/* pinky, ring, middle, then the index in front */}
-        <Tube d={finger(9, 35)} width={18} />
-        <Tube d={finger(6, 24)} width={20} />
-        <Tube d={finger(3, 12)} width={21} />
-        <Tube d={finger(0, 0)} width={22} />
-        {/* back of the hand: covers the fingers' knuckle ends; open on the left, where the fingers curl */}
-        <path d="M182,35 L84,35 L84,140 L182,140 Z" style={{ fill: "var(--background)" }} />
-        <path d="M182,35 L84,35" {...LINE} />
-        <path d="M182,140 L92,140 C86,140 80,136 76,130" {...LINE} />
-        <path d={PICK} fill="var(--accent)" stroke="var(--accent)" strokeWidth={1.5} strokeLinejoin="round" />
-        {withThumb && (
-          <>
-            <Tube d="M196,100 L122,80 L66,88" width={24} />
-            <path d="M78,81 C70,81 64,84 64,89 C64,94 70,96 78,95" {...LINE} strokeWidth={1.2} opacity={0.6} />
-          </>
-        )}
+      <svg viewBox={hand.viewBox} className="w-full max-w-44 text-foreground" aria-hidden>
+        <path d={hand.handFill} style={{ fill: "var(--background)" }} />
+        {hand.hand.map((d) => (
+          <path key={d} d={d} {...LINE} strokeWidth={4} />
+        ))}
+        {/* knuckle and finger creases, lighter than the outline */}
+        {hand.creases.map((d) => (
+          <path key={d} d={d} {...LINE} strokeWidth={3} opacity={0.55} />
+        ))}
+        <path d={hand.pick} fill="var(--accent)" stroke="var(--accent)" strokeWidth={4} strokeLinejoin="round" />
+        <path d={hand.thumbFill} style={{ fill: "var(--background)" }} />
+        <path d={hand.thumb} {...LINE} strokeWidth={4} />
+        <path d={hand.nail} {...LINE} strokeWidth={3} />
       </svg>
       <p className="flex max-w-52 items-start gap-2 text-sm">
         <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-dot-text">{n}</span>
@@ -363,8 +383,8 @@ export function PickGrip() {
   );
   return (
     <figure className="flex flex-col gap-4 sm:flex-row sm:justify-center sm:gap-6" role="img" aria-label={t("guide.fig.basics.pickAlt")}>
-      {frame(false, "guide.fig.basics.pick1", 1)}
-      {frame(true, "guide.fig.basics.pick2", 2)}
+      {frame(PICK_HANDS[0], "guide.fig.basics.pick1", 1)}
+      {frame(PICK_HANDS[1], "guide.fig.basics.pick2", 2)}
     </figure>
   );
 }
