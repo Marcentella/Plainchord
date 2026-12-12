@@ -9,6 +9,7 @@ import {
   readingFor,
   medianFrequency,
   isPlausiblePitch,
+  PitchSmoother,
   TUNING_PRESETS,
   presetLabelVars,
 } from "./tuning.ts";
@@ -67,6 +68,34 @@ test("readingFor composes note name, cents, and accuracy for a slightly flat str
 
 test("medianFrequency rejects a single wild outlier", () => {
   assert.equal(medianFrequency([440, 441, 439, 440, 900]), 440);
+});
+
+test("PitchSmoother holds through a dropout, then clears", () => {
+  const s = new PitchSmoother();
+  assert.equal(s.push(82.4, 0.95, 0), 82.4);
+  assert.equal(s.push(0, 0.1, 100), 82.4); // a failed frame keeps the reading
+  assert.equal(s.push(0, 0.1, 251), null); // quiet longer than the hold
+  assert.equal(s.push(0, 0.1, 260), null);
+});
+
+test("PitchSmoother: a weak frame keeps the note showing, but can't start or move one", () => {
+  const s = new PitchSmoother();
+  assert.equal(s.push(82.4, 0.7, 0), null); // too weak to start a note
+  s.push(82.4, 0.95, 10);
+  for (let t = 300; t <= 1000; t += 100) assert.equal(s.push(82.5, 0.7, t), 82.5); // tail keeps going past the hold
+  assert.equal(s.push(110, 0.7, 1100), 82.5); // a weak frame elsewhere is ignored
+});
+
+test("PitchSmoother: an octave slip in the tail is outvoted", () => {
+  const s = new PitchSmoother();
+  [82.4, 82.5, 82.4, 164.8].forEach((hz, i) => s.push(hz, 0.95, i * 16));
+  assert.equal(s.push(82.4, 0.95, 64), 82.4);
+});
+
+test("PitchSmoother forgets frames older than the window", () => {
+  const s = new PitchSmoother();
+  for (let t = 0; t <= 300; t += 10) s.push(t < 150 ? 110 : 112, 0.95, t); // peg turned at 150 ms
+  assert.equal(s.push(112, 0.95, 310), 112);
 });
 
 test("isPlausiblePitch rejects low clarity", () => {

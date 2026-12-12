@@ -103,6 +103,45 @@ export function medianFrequency(recent: number[]): number {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 }
 
+/**
+ * Time-based median with a short hold, for the tuner's needle. As a string
+ * decays its clarity hovers around isPlausiblePitch's threshold, so frames
+ * alternate pass/fail, then stay below it; clearing on every failed frame
+ * made the needle snap to center and back, and the tail went blank early.
+ * - A note starts only on a frame that passes isPlausiblePitch.
+ * - While one is showing, a weaker frame (clarity >= KEEP_CLARITY) still
+ *   counts if it lands within KEEP_CENTS of it: it can confirm the note on
+ *   screen, never move it somewhere new, so accuracy holds.
+ * - A failed frame keeps the median of the last good WINDOW_MS until HOLD_MS
+ *   passes with no good frame.
+ * Windows are in ms, not frames, so a 144 Hz monitor smooths like a 60 Hz one.
+ */
+const WINDOW_MS = 200;
+const HOLD_MS = 250;
+const KEEP_CLARITY = 0.6;
+const KEEP_CENTS = 50;
+
+export class PitchSmoother {
+  private samples: { t: number; hz: number }[] = [];
+
+  push(hz: number, clarity: number, now: number): number | null {
+    const shown = this.samples.length ? medianFrequency(this.samples.map((s) => s.hz)) : null;
+    const keeps = shown !== null && clarity >= KEEP_CLARITY && hz > 0 && Math.abs(centsBetween(hz, shown)) <= KEEP_CENTS;
+    if (isPlausiblePitch(hz, clarity) || keeps) this.samples.push({ t: now, hz });
+    const last = this.samples.at(-1);
+    if (!last || now - last.t > HOLD_MS) {
+      this.samples = [];
+      return null;
+    }
+    this.samples = this.samples.filter((s) => last.t - s.t <= WINDOW_MS);
+    return medianFrequency(this.samples.map((s) => s.hz));
+  }
+
+  reset() {
+    this.samples = [];
+  }
+}
+
 /** Guards against Pitchy returning a low-confidence guess or an out-of-guitar-range frequency (room noise, footsteps, a cough). */
 export function isPlausiblePitch(hz: number, clarity: number): boolean {
   return clarity >= 0.85 && hz >= 60 && hz <= 1400;

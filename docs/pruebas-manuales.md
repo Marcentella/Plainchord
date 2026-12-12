@@ -340,6 +340,14 @@ poca luz y una lámpara blanca.
 - **Criterio (sin bloqueos, p95 ≤ 1 s):** cumplido.
 - **Servidor (k6 con 200 usuarios):** no se ejecutó. PlainChord no tiene lógica de servidor: Vercel solo entrega archivos estáticos desde su CDN, así que la prueba mediría la red de Vercel y consumiría la transferencia del plan Hobby.
 
+## Afinador
+
+### 2026-12-12 — Aguja al apagarse la cuerda (localhost, guitarra real)
+- **Observado antes:** en la segunda mitad de la nota la aguja temblaba y se apagaba pronto. Causa: cada cuadro bajo la claridad mínima (0,85) borraba la mediana y la lectura, y la aguja saltaba al centro y volvía; además la mediana era de 8 cuadros (≈ 55 ms en un monitor de 144 Hz).
+- **Cambio:** `PitchSmoother` en `lib/tuning.ts`: mediana de los últimos 200 ms, la lectura se mantiene 250 ms sin cuadros buenos, y mientras hay una nota en pantalla también cuentan cuadros más débiles (claridad ≥ 0,6) si caen a menos de 50 cents de ella. Una nota nueva sigue exigiendo 0,85.
+- **Resultado:** la aguja se mantiene quieta hasta que la cuerda deja de sonar; el usuario lo da por bueno.
+- **Observado:** durante un rato no marcó nada; el cable del micrófono estaba mal enchufado y metía ruido. Al ajustarlo funcionó. Con ruido, el afinador no arranca una nota en vez de mostrar una falsa.
+
 ## Pruebas pendientes
 - Micrófono por rasgueo con un teléfono (la Focusrite y la webcam ya se probaron).
 - Con el refinador en vivo: D de frente, fluidez del video y demora al cambiar de acorde.

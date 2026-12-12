@@ -9,8 +9,7 @@ import { useNotation } from "@/lib/useNotation";
 import {
   TUNING_PRESETS,
   presetLabelVars,
-  isPlausiblePitch,
-  medianFrequency,
+  PitchSmoother,
   readingFor,
   type TunerReading,
 } from "@/lib/tuning";
@@ -37,7 +36,7 @@ export default function TunerModal({ open, onClose }: { open: boolean; onClose: 
 
   const micRef = useRef<MicInput | null>(null);
   const rafRef = useRef<number | null>(null);
-  const recentRef = useRef<number[]>([]);
+  const smootherRef = useRef(new PitchSmoother());
   const presetRef = useRef<number[] | null>(TUNING_PRESETS[0].strings);
   // Invalidates an in-flight activateMic() call — bumped by stopMic() so a
   // getUserMedia()/import("pitchy") that resolves AFTER the dialog has
@@ -57,7 +56,7 @@ export default function TunerModal({ open, onClose }: { open: boolean; onClose: 
     rafRef.current = null;
     micRef.current?.stop();
     micRef.current = null;
-    recentRef.current = [];
+    smootherRef.current.reset();
     setReading(null);
   }
 
@@ -97,16 +96,9 @@ export default function TunerModal({ open, onClose }: { open: boolean; onClose: 
       setMicState("listening");
       const loop = () => {
         analyser.getFloatTimeDomainData(buffer);
-        const [hz, clarity] = detector.findPitch(buffer, audioCtx.sampleRate);
-        if (isPlausiblePitch(hz, clarity)) {
-          const recent = recentRef.current;
-          recent.push(hz);
-          if (recent.length > 8) recent.shift();
-          setReading(readingFor(medianFrequency(recent), presetRef.current));
-        } else {
-          recentRef.current = [];
-          setReading(null);
-        }
+        const [raw, clarity] = detector.findPitch(buffer, audioCtx.sampleRate);
+        const hz = smootherRef.current.push(raw, clarity, performance.now());
+        setReading(hz === null ? null : readingFor(hz, presetRef.current));
         rafRef.current = requestAnimationFrame(loop);
       };
       rafRef.current = requestAnimationFrame(loop);
