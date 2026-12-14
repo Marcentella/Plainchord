@@ -260,6 +260,13 @@ poca luz y una lámpara blanca.
 
 ---
 
+### 2026-12-14 — Temblor de las puntas con la imagen congelada (localhost, `/dev/camera`)
+- **Probado:** acorde de Re sostenido, imagen de la cámara congelada (el mismo cuadro en cada iteración), con una lectura temporal de cuánto se mueve cada dedo en 2 s en tres etapas: punta del modelo de mano, después del suavizado One Euro y después del refinador. Unidades: espacios entre cuerdas y entre trastes; desde 0,65 una lectura puede cambiar sola.
+- **Antes:** sobre una imagen idéntica, el modelo de mano se movía hasta 1,38 cuerdas (dedo 2, en la 1.ª cuerda); el suavizado lo dejaba en 0,53, pero el refinador lo devolvía a 0,72, sobre el umbral. Todo el movimiento era entre cuerdas (≤ 0,09 trastes). El refinador recibía los puntos crudos del modelo, así que su recorte seguía esa deriva.
+- **Cambio:** el refinador lee la mano suavizada (la misma desde la que ya se medía su corrección).
+- **Después:** final 0,20 / 0,13 / 0,12 cuerdas en los dedos 1 a 3, igual al suavizado (0,19 / 0,12 / 0,10); el meñique, que no se usa en Re, 0,34. Sin cambios entre punto refinado y sin refinar.
+- **Ojo:** `/dev/camera` tiene activos el rescate y el bloqueo amplio, que hacen que un dedo quede «en su lugar» con más facilidad; la tabla mide antes del bloqueo, pero lo de que ya no pasa a incorrecto hay que confirmarlo en la revisión real.
+
 ## Revisión combinada cámara + micrófono
 
 ### 2026-11-16 — Paso 1: micrófono por rasgueo (modo demo)

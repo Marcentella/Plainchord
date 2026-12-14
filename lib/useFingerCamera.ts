@@ -545,8 +545,12 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
             const frame = fullCtx.getImageData(0, 0, video.videoWidth, video.videoHeight);
             // Offsets are measured from the smoothed tip, the one they're added to: from the raw
             // tip, each answer carried that frame's jitter into the dots (live test, 2026-11-25).
+            // The refiner reads the smoothed hand too: fed the raw one, its patch followed the hand
+            // model's drift, and on a frozen frame its answers wandered more than the smoothed tips
+            // (finger on the high e: 0.53 of a string smoothed, 0.72 after the refiner; reading the
+            // smoothed hand, 0.12 and 0.13; /dev/camera, 2026-12-14).
             const asked = FINGERTIPS.map((tip) => neckUV(cal, smoothed.landmarks[tip]));
-            (high ? high.rtm.detect(frame, main.landmarks) : Promise.resolve(main.landmarks))
+            (high ? high.rtm.detect(frame, main.landmarks) : Promise.resolve(smoothed.landmarks))
               .then((hand) => refiner.refine(frame, cal, hand))
               .then((answer) => {
                 // An answer from the models just switched away from no longer applies.
