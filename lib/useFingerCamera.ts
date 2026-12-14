@@ -44,14 +44,16 @@ import {
   type Vec2,
 } from "./fretMapping";
 import { FINGERTIP_FILTER, OneEuroFilter, type OneEuroSettings } from "./oneEuroFilter";
+import { JumpGate } from "./jumpGate";
 import { NeckTracker, type Gray } from "./neckTracking";
 import { FingerLock, ReadingStabilizer, expectedFingers, type FingerPosition, type FingerReading, type LockVia } from "./chordFingerCheck";
 import { COVERED_BELOW, targetSimilarity, type NeckSnapshot } from "./neckCover";
 import type { Chord } from "./chords";
 import { micErrorFor } from "./micInput";
 import { cssColor, drawClicks, drawFingertip, drawGrid, drawNeckPoints, drawSkeleton, drawTargets, targetPoint } from "./fingerCameraDraw";
-import { detectFretWires } from "./fretDetection";
+import { detectFretWires, followWires } from "./fretDetection";
 import { TipOffsets } from "./fingerRefiner";
+import { Spread } from "./spread";
 import { createFingerRefiner, type FingerRefiner } from "./fingerRefinerModel";
 import { createRtmPose, type RtmPose } from "./rtmPose";
 import { LightWatch, boxAround, lightIssue, lightStats, type LightIssue, type LightStats } from "./lightCheck";
@@ -60,7 +62,18 @@ import { LightWatch, boxAround, lightIssue, lightStats, type LightIssue, type Li
 export type Precision = "normal" | "high";
 export type HighPrecisionStatus = "off" | "loading" | "ready" | "failed";
 export type CameraStatus = "idle" | "loading" | "running" | "denied" | "unavailable" | "error";
-export type CameraStats = { fps: number; inferenceMs: number; hands: number; width: number; height: number };
+export type CameraStats = {
+  fps: number;
+  inferenceMs: number;
+  /** Main-thread time per frame, everything included (the hand model's inference too). */
+  frameMs: number;
+  /** Refiner (and RTMPose in high precision): answers per second and mean time from asking to the answer. */
+  refinerHz: number;
+  refinerMs: number;
+  hands: number;
+  width: number;
+  height: number;
+};
 export type NeckState = { state: "off" | "following" | "lost"; points: number; ms: number };
 /** Fret measurement: waiting for the hand to leave the neck, done (how many of how many wires), or not possible. */
 export type FretState = { state: "none" | "waiting" | "measured" | "model"; found: number; total: number };
@@ -92,6 +105,8 @@ const TRACK_WIDTH = 480;
 const MEASURE_WAIT_MS = 3000;
 /** The grid's glide from predicted to measured wires: a one-off state change, so short and ease-out. */
 const SETTLE_MS = 180;
+/** Share of the way to each frame's fitted wires the grid moves (fret following): a frame's fit is a little noisy. */
+const FOLLOW_GAIN = 0.5;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 export type FingerCameraOptions = {
@@ -103,7 +118,26 @@ export type FingerCameraOptions = {
    *  right lock in place (lib/chordFingerCheck.ts's FingerLock). */
   target?: () => Chord | undefined;
   /** /dev/camera's lock experiments (lib/chordFingerCheck.ts's LockMode), read every frame: a wider lock area, and the covered-spot rescue. */
-  experiments?: () => { wide: boolean; rescue: boolean };
+  experiments?: () => { wide: boolean; rescue: boolean; anchor?: boolean; frets?: boolean };
+  /** /dev/camera: measure how far each finger's reading wanders at each stage (see JitterRow). */
+  diagnose?: boolean;
+};
+
+/**
+ * /dev/camera's jitter by stage, per finger: how far the reading wandered
+ * over the last 2 s, in string spacings and fret spaces, at the hand model's
+ * raw tip, after the One Euro smoothing, and after the refiner's offset; plus
+ * how many times the finger switched between a refined and an unrefined
+ * point. A reading flips once a point moves about 0.65 of a string.
+ */
+export type JitterRow = {
+  rawString: number | null;
+  rawFret: number | null;
+  smoothString: number | null;
+  smoothFret: number | null;
+  finalString: number | null;
+  finalFret: number | null;
+  switches: number;
 };
 
 /** Fingertip press points of a hand in the neck plane, and how many sit on the neck. */
@@ -149,6 +183,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
   // Rescue experiment: how much each target spot still looks like the empty
   // neck (null: no empty-neck picture yet), and which rule locked each finger.
   const [coverScores, setCoverScores] = useState<(number | null)[] | null>(null);
+  const [jitter, setJitter] = useState<JitterRow[] | null>(null);
   const [lockVia, setLockVia] = useState<(LockVia | null)[]>([null, null, null, null]);
 
   const trackerRef = useRef<HandTracker | null>(null);
@@ -216,7 +251,46 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     };
   }, [precision]);
 
+  // /dev/camera: the current frame fed back as the source (redrawn ~15 times a
+  // second: the loop runs once per new video frame), calibration kept. On the
+  // same picture every frame, whatever still moves is the pipeline's own jitter.
+  const unfreezeRef = useRef<(() => void) | null>(null);
+  const [frozen, setFrozenState] = useState(false);
+  function setFrozen(on: boolean) {
+    const video = videoRef.current;
+    if (!on || !video) {
+      unfreezeRef.current?.();
+      unfreezeRef.current = null;
+      setFrozenState(false);
+      return;
+    }
+    if (unfreezeRef.current || !video.videoWidth) return;
+    const snapshot = document.createElement("canvas");
+    snapshot.width = video.videoWidth;
+    snapshot.height = video.videoHeight;
+    snapshot.getContext("2d")!.drawImage(video, 0, 0);
+    const feed = document.createElement("canvas");
+    feed.width = snapshot.width;
+    feed.height = snapshot.height;
+    const feedCtx = feed.getContext("2d")!;
+    const draw = () => feedCtx.drawImage(snapshot, 0, 0);
+    draw();
+    const timer = setInterval(draw, 66);
+    const still = feed.captureStream(15);
+    const live = video.srcObject;
+    video.srcObject = still;
+    void video.play().catch(() => {});
+    unfreezeRef.current = () => {
+      clearInterval(timer);
+      still.getTracks().forEach((track) => track.stop());
+      video.srcObject = live;
+      void video.play().catch(() => {});
+    };
+    setFrozenState(true);
+  }
+
   function stop() {
+    setFrozen(false);
     tokenRef.current++;
     stopRef.current();
     stopRef.current = () => {};
@@ -229,6 +303,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
   // Unmount: camera off and the model's WASM/GPU memory freed.
   useEffect(
     () => () => {
+      unfreezeRef.current?.();
       tokenRef.current++;
       stopRef.current();
       trackerRef.current?.close();
@@ -336,6 +411,9 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       let settle: { from: number[]; to: number[]; start: number } | null = null;
       let neckMs = 0;
       let neckStatus: NeckState["state"] = "off";
+      // The wires as measured ("Medir trastes"), what fret following maps from; and whether the grid's are followed ones.
+      let referenceWires: number[] | null = null;
+      let wiresFollowed = false;
       // One filter pair per landmark of the hand being read: the skeleton,
       // knuckles and fingertips all come from the same smoothed points, so
       // what's drawn is exactly what's read.
@@ -345,6 +423,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       // drawn, never read, but unsmoothed they jitter in plain view (live test,
       // 2026-11-25): they get their own filters. Two, as numHands is 2.
       const otherFilters = [filterBank(), filterBank()];
+      // Holds the read hand through a teleport, before the smoothing (lib/jumpGate.ts).
+      const jumpGate = new JumpGate<TrackedHand["landmarks"][number]>();
       const smooth = (hand: TrackedHand, bank = filters): TrackedHand => ({
         ...hand,
         landmarks: hand.landmarks.map((p, i) => ({
@@ -363,6 +443,10 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       // Visual only: the readings never use these. ponytail: a fixed share per
       // frame, so the glide takes a little longer at low fps.
       const drawnTips: ({ x: number; y: number } | null)[] = [null, null, null, null];
+      const probes = Array.from({ length: 4 }, () => ({
+        rs: new Spread(), rf: new Spread(), ss: new Spread(), sf: new Spread(), fs: new Spread(), ff: new Spread(),
+        switches: new Spread(), wasRefined: null as boolean | null,
+      }));
       let refining = false;
       // Which models the current offsets came from: switching precision drops them.
       let offsetsFrom: Precision = "normal";
@@ -381,6 +465,9 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       let viaState: (LockVia | null)[] = [null, null, null, null];
       let frames = 0;
       let inferenceTotal = 0;
+      let frameTotal = 0;
+      let refinerTotal = 0;
+      let refinerAnswers = 0;
       let lastHands = 0;
       let windowStart = performance.now();
       let warmedUp = false;
@@ -391,6 +478,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       setLightIssueShown(null);
 
       const stopLoop = startFrameLoop(video, (frameTime) => {
+        const frameStart = performance.now();
         now = frameTime;
         if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
         if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
@@ -403,7 +491,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           setReady(true);
         }
         const mirror = mirroredRef.current;
-        const { caption, fingerColor, target, experiments } = optionsRef.current;
+        const { caption, fingerColor, target, experiments, diagnose } = optionsRef.current;
         ctx.clearRect(0, 0, w, h);
         // The tracking copy of this frame, if neck following grabbed one.
         let frameGray: Gray | null = null;
@@ -421,6 +509,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
             startNeckRef.current = false;
             neckStatus = "following";
           } else {
+            neckRef.current.anchored = !!experiments?.().anchor;
             const result = neckRef.current.update(gray, handPx);
             if (result.corners) {
               const moved = calibrate(
@@ -436,6 +525,19 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
             } else {
               neckStatus = "lost";
             }
+          }
+          // Fret following (experiment): neck following moves the grid as a whole and can't
+          // foreshorten it, so a guitar coming nearer or turning slides the far frets off.
+          const moved = calRef.current;
+          if (moved?.wires && referenceWires && measureRef.current === null && experiments?.().frets) {
+            const found = followWires(grabFull(), moved, referenceWires, moved.wires);
+            if (found) {
+              calRef.current = { ...moved, wires: moved.wires.map((wire, n) => wire + FOLLOW_GAIN * (found[n] - wire)) };
+              wiresFollowed = true;
+            }
+          } else if (wiresFollowed && moved && referenceWires) {
+            calRef.current = { ...moved, wires: referenceWires };
+            wiresFollowed = false;
           }
           neckMs = performance.now() - started;
           const pts = (neckRef.current?.points ?? []).map((p) => ({ x: p.x / gray.width, y: p.y / gray.height }));
@@ -483,6 +585,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           if (!handOnNeck || now - measureRef.current > MEASURE_WAIT_MS) {
             measureRef.current = null;
             const measured = detectFretWires(grabFull(), cal);
+            referenceWires = measured?.wires ?? null;
+            wiresFollowed = false;
             // Only a picture without the hand on it is an empty neck.
             emptyNeck = handOnNeck ? null : { gray: frameGray ?? grab(), cal: measured ? { ...cal, wires: measured.wires, found: measured.found } : cal };
             if (measured) {
@@ -514,7 +618,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         // Before calibration there's no neck to pick the fretting hand by:
         // the first hand found is the one smoothed and drawn in full.
         const main = cal ? fretting : (frame.hands[0] ?? null);
-        const smoothed = main ? smooth(main) : null;
+        const read = main ? { ...main, landmarks: jumpGate.gate(main.landmarks, canvas.width, canvas.height) } : null;
+        const smoothed = read ? smooth(read) : null;
         const others = frame.hands.filter((hand) => hand !== main);
         otherFilters.forEach((bank, k) => {
           if (others[k]) drawSkeleton(ctx, smooth(others[k], bank), tracker.connections, w, h, scale, cal !== null);
@@ -544,8 +649,9 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
             offsetsFrom = path;
           }
           const refiner = high ? high.refiner : refinerRef.current;
-          if (refiner && main && !refining) {
+          if (refiner && read && !refining) {
             refining = true;
+            const askedAt = performance.now();
             fullGrabber.width = video.videoWidth;
             fullGrabber.height = video.videoHeight;
             fullCtx.drawImage(video, 0, 0);
@@ -557,7 +663,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
             // (finger on the high e: 0.53 of a string smoothed, 0.72 after the refiner; reading the
             // smoothed hand, 0.12 and 0.13; /dev/camera, 2026-12-14).
             const asked = FINGERTIPS.map((tip) => neckUV(cal, smoothed.landmarks[tip]));
-            (high ? high.rtm.detect(frame, main.landmarks) : Promise.resolve(smoothed.landmarks))
+            (high ? high.rtm.detect(frame, read.landmarks) : Promise.resolve(smoothed.landmarks))
               .then((hand) => refiner.refine(frame, cal, hand))
               .then((answer) => {
                 // An answer from the models just switched away from no longer applies.
@@ -566,6 +672,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
               .catch(() => {})
               .finally(() => {
                 refining = false;
+                refinerTotal += performance.now() - askedAt;
+                refinerAnswers++;
               });
           }
           FINGERTIPS.forEach((tip, i) => {
@@ -583,6 +691,20 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
               if (s !== null && f !== null) reading = { string: s, fret: f };
             }
             previous[i] = reading;
+            if (diagnose && main) {
+              const pr = probes[i];
+              const raw = neckUV(cal, pressPoint(main.landmarks[tip], main.landmarks[FINGER_DIPS[i]], pullbackRef.current));
+              const sm = neckUV(cal, pressPoint(smoothed.landmarks[tip], smoothed.landmarks[FINGER_DIPS[i]], pullbackRef.current));
+              pr.rs.push(raw.y * 5, now);
+              pr.rf.push(fretPositionIn(raw.x, cal.wires), now);
+              pr.ss.push(sm.y * 5, now);
+              pr.sf.push(fretPositionIn(sm.x, cal.wires), now);
+              pr.fs.push(neck.y * 5, now);
+              pr.ff.push(fretPositionIn(neck.x, cal.wires), now);
+              const isRefined = refined !== null;
+              pr.switches.push(pr.wasRefined !== null && isRefined !== pr.wasRefined ? 1 : null, now);
+              pr.wasRefined = isRefined;
+            }
           });
           stable = stabilizer.update(previous, now);
         }
@@ -626,6 +748,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           drawnTips.fill(null);
         }
         if (!smoothed && now - lastSeen > LOST_HAND_MS) {
+          jumpGate.reset();
           filters.forEach((f) => {
             f.x.reset();
             f.y.reset();
@@ -640,11 +763,15 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
 
         frames++;
         inferenceTotal += frame.inferenceMs;
+        frameTotal += performance.now() - frameStart;
         lastHands = frame.hands.length;
         if (now - windowStart >= STATE_EVERY_MS) {
           setStats({
             fps: (frames * 1000) / (now - windowStart),
             inferenceMs: inferenceTotal / frames,
+            frameMs: frameTotal / frames,
+            refinerHz: (refinerAnswers * 1000) / (now - windowStart),
+            refinerMs: refinerAnswers ? refinerTotal / refinerAnswers : 0,
             hands: lastHands,
             width: video.videoWidth,
             height: video.videoHeight,
@@ -654,12 +781,21 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           setLocked([...lockedState]);
           setNeckState({ state: neckStatus, points: neckRef.current?.featureCount ?? 0, ms: neckMs });
           setLightNumbers(lightLatest);
+          if (diagnose) {
+            setJitter(probes.map((p) => ({
+              rawString: p.rs.get(), rawFret: p.rf.get(), smoothString: p.ss.get(), smoothFret: p.sf.get(),
+              finalString: p.fs.get(), finalFret: p.ff.get(), switches: p.switches.count,
+            })));
+          }
           if (experiments) {
             setCoverScores(scores && [...scores]);
             setLockVia([...viaState]);
           }
           frames = 0;
           inferenceTotal = 0;
+          frameTotal = 0;
+          refinerTotal = 0;
+          refinerAnswers = 0;
           windowStart = now;
         }
       });
@@ -793,6 +929,11 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     lightNumbers,
     /** With `experiments.rescue`: each target spot's similarity to the empty neck (below COVERED_BELOW = covered), or null without an empty-neck picture. */
     coverScores,
+    /** With `diagnose`: per finger, how far the reading wandered at each stage over the last 2 s. */
+    jitter,
+    /** /dev/camera: feed the current frame back as the source (see setFrozen). */
+    frozen,
+    setFrozen,
     /** With `experiments`: which rule locked each finger. */
     lockVia,
   };

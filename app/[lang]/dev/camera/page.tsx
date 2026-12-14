@@ -56,20 +56,27 @@ export default function DevCamera() {
   // refs as a ref, and would flag every other field read during render.
   const [chordName, setChordName] = useState("");
   const [wide, setWide] = useState(false);
+  const [anchor, setAnchor] = useState(false);
+  const [frets, setFrets] = useState(false);
   const [minCutoff, setMinCutoff] = useState(FINGERTIP_FILTER.minCutoff);
   const [beta, setBeta] = useState(FINGERTIP_FILTER.beta);
   const [confidence, setConfidence] = useState(HAND_CONFIDENCE);
   // Read every frame by the camera loop, so kept in refs too.
   const chordRef = useRef<Chord | undefined>(undefined);
   const wideRef = useRef(false);
+  const anchorRef = useRef(false);
+  const fretsRef = useRef(false);
   useEffect(() => {
     chordRef.current = findChord(chordName);
     wideRef.current = wide;
+    anchorRef.current = anchor;
+    fretsRef.current = frets;
   });
   const { videoRef, canvasRef, ...cam } = useFingerCamera({
     caption: (r) => (r ? `c${6 - r.string} t${r.fret}` : undefined),
     target: () => chordRef.current,
-    experiments: () => ({ wide: wideRef.current, rescue: true }),
+    experiments: () => ({ wide: wideRef.current, rescue: true, anchor: anchorRef.current, frets: fretsRef.current }),
+    diagnose: true,
   });
   const mirror = cam.mirrored ? "scale-x-[-1]" : "";
 
@@ -97,6 +104,15 @@ export default function DevCamera() {
             className="inline-flex items-center gap-2 rounded border border-line px-3 py-1.5 transition hover-fine:border-accent"
           >
             <CameraIcon size={18} aria-hidden /> Abrir cámara
+          </button>
+        )}
+        {cam.status === "running" && (
+          <button
+            onClick={() => cam.setFrozen(!cam.frozen)}
+            aria-pressed={cam.frozen}
+            className={`inline-flex items-center gap-2 rounded border px-3 py-1.5 transition hover-fine:border-accent ${cam.frozen ? "border-accent" : "border-line"}`}
+          >
+            {cam.frozen ? "Descongelar imagen" : "Congelar imagen"}
           </button>
         )}
         {cam.status === "running" && (
@@ -180,7 +196,8 @@ export default function DevCamera() {
         className={`relative w-full overflow-hidden rounded-lg border border-line bg-black ${cam.calibrating ? "cursor-crosshair" : ""}`}
         onClick={cam.handleVideoClick}
       >
-        <video ref={videoRef} playsInline muted className={`block w-full ${mirror}`} />
+        {/* suppressHydrationWarning: a browser extension stamps crossorigin on every <video> before hydration (see CameraCheckModal). */}
+        <video ref={videoRef} playsInline muted suppressHydrationWarning className={`block w-full ${mirror}`} />
         <canvas ref={canvasRef} className={`pointer-events-none absolute inset-0 h-full w-full ${mirror}`} />
         <CalibrationLoupe active={cam.calibrating} videoRef={videoRef} overlayRef={canvasRef} mirrored={cam.mirrored} />
         {cam.status !== "running" && <div className="aspect-video" />}
@@ -283,6 +300,14 @@ export default function DevCamera() {
             <input type="checkbox" checked={wide} onChange={(e) => setWide(e.target.checked)} className="accent-accent" />
             Área de bloqueo amplia
           </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={anchor} onChange={(e) => setAnchor(e.target.checked)} className="accent-accent" />
+            Anclar la cuadrícula a los bordes del mástil
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={frets} onChange={(e) => setFrets(e.target.checked)} className="accent-accent" />
+            Seguir los trastes
+          </label>
           <span className="text-muted">
             {!chordName
               ? "Elige un acorde para ver los destinos y bloqueos."
@@ -312,6 +337,51 @@ export default function DevCamera() {
         </ul>
       )}
 
+      {cam.calibrated && cam.jitter && (
+        <div className="text-sm">
+          <p className="font-medium">Temblor por etapa (últimos 2 s)</p>
+          <p className="text-muted">
+            Cuánto se movió la lectura de cada dedo, en cuerdas y en trastes, en cada paso: punta del modelo de mano, después del
+            suavizado y después del refinador. Con la mano quieta (o un cuadro congelado) todo debería quedar cerca de 0; desde
+            0,65 una lectura puede cambiar sola (en rojo). «Cambios» = veces que el dedo pasó de punto refinado a sin refinar o al revés.
+          </p>
+          <table className="mt-2 w-full tabular-nums">
+            <thead className="text-left text-muted">
+              <tr>
+                <th className="font-normal">Dedo</th>
+                <th className="font-normal">Modelo (cuerda / traste)</th>
+                <th className="font-normal">Suavizado</th>
+                <th className="font-normal">Final</th>
+                <th className="font-normal">Cambios</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cam.jitter.map((j, i) => {
+                const cellText = (s: number | null, f: number | null) => (
+                  <>
+                    {[s, f].map((v, k) => (
+                      <span key={k} className={v !== null && v >= 0.65 ? "text-difficulty-dificil" : undefined}>
+                        {k ? " / " : ""}
+                        {v === null ? "—" : v.toFixed(2)}
+                      </span>
+                    ))}
+                  </>
+                );
+                return (
+                  <tr key={FINGER_NAMES[i]}>
+                    <td>{i + 1}</td>
+                    <td>{cellText(j.rawString, j.rawFret)}</td>
+                    <td>{cellText(j.smoothString, j.smoothFret)}</td>
+                    <td>{cellText(j.finalString, j.finalFret)}</td>
+                    <td>{j.switches}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-6 tabular-nums">
         <div>
           <dt className="text-muted">FPS</dt>
@@ -320,6 +390,14 @@ export default function DevCamera() {
         <div>
           <dt className="text-muted">Inferencia</dt>
           <dd>{cam.stats ? `${cam.stats.inferenceMs.toFixed(1)} ms` : "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-muted">Fotograma (hilo principal)</dt>
+          <dd>{cam.stats ? `${cam.stats.frameMs.toFixed(1)} ms` : "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-muted">Refinador</dt>
+          <dd>{cam.stats?.refinerHz ? `${cam.stats.refinerHz.toFixed(1)}/s · ${cam.stats.refinerMs.toFixed(0)} ms` : "—"}</dd>
         </div>
         <div>
           <dt className="text-muted">Aceleración</dt>

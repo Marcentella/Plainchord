@@ -15,6 +15,7 @@
 // RTMPOSE=<file.onnx> re-reads the hand with RTMPose first (high-precision mode, lib/rtmPose.ts;
 // pair it with the refiner trained on RTMPose's points); REFINE_EVERY=<frames> makes each
 // answer arrive that many frames after it was asked, as in the browser (default 1);
+// FOLLOW_FRETS=1 follows the fret wires every frame (lib/fretDetection.ts followWires, the /dev/camera experiment);
 // PULLBACK=<n> overrides the press point; DUMP=<file> writes each frame's tracked neck corners and hand, for drawing.
 //
 // Video names: <chord>-<variant>.mp4, e.g. C-normal.mp4, G-threefourths.mp4. A variant
@@ -24,7 +25,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { calibrate, fretAt, fretPositionIn, isCalibration, neckUV, onNeck, pressPoint, PRESS_PULLBACK, stringAt } from "../../lib/fretMapping.ts";
-import { detectFretWires } from "../../lib/fretDetection.ts";
+import { detectFretWires, followWires } from "../../lib/fretDetection.ts";
 import { NeckTracker, seededRandom } from "../../lib/neckTracking.ts";
 import { OneEuroFilter } from "../../lib/oneEuroFilter.ts";
 import { TipOffsets } from "../../lib/fingerRefiner.ts";
@@ -67,15 +68,15 @@ function grayFrame(video, seconds) {
 }
 
 /** Every frame of a video, grayscale at the neck tracker's size. */
-function grayFrames(video) {
-  const raw = execFileSync("ffmpeg", ["-v", "error", "-i", video, "-vf", `scale=${TW}:${TH}`, "-f", "rawvideo", "-pix_fmt", "gray", "-"], {
+function grayFrames(video, w = TW, h = TH) {
+  const raw = execFileSync("ffmpeg", ["-v", "error", "-i", video, "-vf", `scale=${w}:${h}`, "-f", "rawvideo", "-pix_fmt", "gray", "-"], {
     maxBuffer: 1 << 30,
   });
-  const size = TW * TH;
+  const size = w * h;
   return Array.from({ length: Math.floor(raw.length / size) }, (_, k) => ({
     data: Float32Array.from(raw.subarray(k * size, (k + 1) * size)),
-    width: TW,
-    height: TH,
+    width: w,
+    height: h,
   }));
 }
 
@@ -95,6 +96,7 @@ async function run(name) {
   if (!isCalibration(cal)) return { name, error: `calibración rechazada (${cal})` };
   const measured = detectFretWires(grayFrame(join(VIDEOS, `${name}.mp4`), marked.seconds), cal);
   if (measured) cal = { ...cal, wires: measured.wires, found: measured.found };
+  const fullGray = process.env.FOLLOW_FRETS && measured ? grayFrames(join(VIDEOS, `${name}.mp4`), W, H) : null;
 
   const { fps, frames } = landmarks[name];
   const gray = grayFrames(join(VIDEOS, `${name}.mp4`));
@@ -127,6 +129,11 @@ async function run(name) {
         const moved = calibrate(result.corners.map((p) => ({ x: p.x / TW, y: p.y / TH })), cal.fret, true, { wires: cal.wires, found: cal.found });
         if (isCalibration(moved)) cal = moved;
       } else neckLost++;
+    }
+    // Wires followed as in useFingerCamera.ts: half way to each frame's fit.
+    if (fullGray?.[n]) {
+      const found = followWires(fullGray[n], cal, measured.wires, cal.wires);
+      if (found) cal = { ...cal, wires: cal.wires.map((w, i) => w + 0.5 * (found[i] - w)) };
     }
     let fretting = null;
     let best = 0;

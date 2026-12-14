@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectFretWires, type FretWires } from "./fretDetection.ts";
+import { detectFretWires, followWires, type FretWires } from "./fretDetection.ts";
 import {
   applyHomography,
   calibrate,
@@ -185,4 +185,40 @@ test("detectFretWires: a hand over the first frets is filled in from the fitted 
 test("detectFretWires: nothing that looks like frets returns null, keeping the model", () => {
   const blank: Gray = { data: new Float32Array(W * H).fill(90), width: W, height: H };
   assert.equal(detectFretWires(blank, cal()), null);
+});
+
+/** The grid while the guitar comes nearer: neck following moves the calibration as a whole, so it
+ *  ends up stretched wrong along the neck (fret corners slid 1.5 % on, a little more each frame).
+ *  Wires measured before it are followed. */
+function followed(look: Look): { moved: Calibration; before: number[]; after: number[] } {
+  const { c, frets } = detected(ROSEWOOD);
+  const [nl, nh, fl, fh] = c.corners;
+  const frame = render(look, 3);
+  let wires = frets.wires;
+  let moved = c;
+  // Ramped over 6 frames, then held for 6, each frame going half way to its fit as useFingerCamera.ts does.
+  for (let k = 1; k <= 12; k++) {
+    const t = 1 + 0.015 * Math.min(1, k / 6);
+    const along = (a: Vec2, b: Vec2) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    const next = calibrate([nl, nh, along(nl, fl), along(nh, fh)], 12, true);
+    assert.ok(isCalibration(next));
+    moved = next;
+    const found = followWires(frame, moved, frets.wires, wires);
+    assert.ok(found, `no fit at frame ${k}`);
+    wires = wires.map((w, n) => w + 0.5 * (found![n] - w));
+  }
+  return { moved, before: frets.wires, after: wires };
+}
+
+test("followWires: a grid stretched wrong along the neck gets its wires back", () => {
+  const { moved, before, after } = followed(ROSEWOOD);
+  const worst = Math.max(...before.slice(1, 19).map((u, i) => Math.abs(realFret(moved, u) - (i + 1))));
+  assert.ok(worst > 0.3, `unfollowed wires only ${worst.toFixed(2)} frets off: the scene isn't testing anything`);
+  // As close as measuring gets (the tests above): following starts from those wires.
+  for (let n = 1; n <= 18; n++) assert.ok(Math.abs(realFret(moved, after[n]) - n) < 0.15, `wire ${n} off by ${(realFret(moved, after[n]) - n).toFixed(2)}`);
+});
+
+test("followWires: wires under the hand move with the ones that show", () => {
+  const { moved, after } = followed({ ...ROSEWOOD, hand: [0.03, wireU(4) + 0.004] });
+  for (let n = 1; n <= 12; n++) assert.ok(Math.abs(realFret(moved, after[n]) - n) < 0.25, `wire ${n} off by ${(realFret(moved, after[n]) - n).toFixed(2)}`);
 });

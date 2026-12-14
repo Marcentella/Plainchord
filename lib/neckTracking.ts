@@ -20,11 +20,17 @@
  *    neck last was, so putting the guitar back picks it up without
  *    recalibrating (reacquire).
  *
+ * 6. Edge anchor (neckEdges.ts, experiment, off unless `anchored`): the fretboard's long edges, learned on the
+ *    calibration frame, are looked for again each frame; how far across the
+ *    neck they are from the tracked corners nudges a correction on top of
+ *    the fit, so drift across the strings can't build up.
+ *
  * Every frame is matched against the calibration frame, not the previous
  * one, so the error doesn't pile up frame after frame. Coordinates here are
  * pixels of the (downscaled) tracking image.
  */
 import { applyHomography, solveHomography, type Homography, type Vec2 } from "./fretMapping.ts";
+import { learnEdges, measureShift, shiftCorners, type EdgeModel } from "./neckEdges.ts";
 
 export type Gray = { data: Float32Array; width: number; height: number };
 
@@ -46,6 +52,12 @@ const MIN_INLIER_SHARE = 0.4;
  *  position comes from the fit, so adding them from a shaky fit bakes its error in. */
 const REDETECT_MIN_INLIERS = 12;
 const REDETECT_MAX_RESIDUAL = 0.75; // px, mean
+/** Share of each frame's measured edge offset the anchor's correction moves by, and its limit (string spacings). */
+const ANCHOR_GAIN = 0.3;
+const ANCHOR_MAX = 1.5;
+/** Edge offsets within this (string spacings) are left alone: the flow fit is finer than the
+ *  edge measurement (±0.03-0.1 on own videos), so the anchor only steps in on real drift. */
+const ANCHOR_DEADBAND = 0.1;
 
 // ---------------------------------------------------------------- images
 
@@ -56,7 +68,7 @@ function at(g: Gray, x: number, y: number): number {
 }
 
 /** Bilinear sample, edges clamped. */
-function sample(g: Gray, x: number, y: number): number {
+export function sample(g: Gray, x: number, y: number): number {
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const fx = x - x0;
@@ -465,6 +477,12 @@ export class NeckTracker {
   private referencePoints: Vec2[];
   /** Calibration frame -> where the neck last was, from the last good fit. */
   private lastGood: Homography = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  private edges: EdgeModel | null;
+  /** The edge anchor, a /dev/camera experiment: off by default, it was neutral with the
+   *  refiner and cost 6 points of chords without it on own videos (which don't drift). */
+  anchored = false;
+  /** Correction across the neck on top of the fit, string spacings at the nut and the calibrated fret. */
+  private across = { nut: 0, fret: 0 };
 
   /** `corners`: the four calibration corners in the calibration frame; `exclude`: hand landmarks to keep features off. */
   constructor(frame: Gray, corners: Vec2[], exclude: Vec2[] = [], random: () => number = Math.random) {
@@ -474,6 +492,22 @@ export class NeckTracker {
     this.features = findCorners(this.previous[0], neckRegion(corners), exclude).map((p) => ({ reference: p, current: p }));
     this.reference = this.previous;
     this.referencePoints = this.features.map((f) => f.reference);
+    this.edges = learnEdges(frame, corners);
+  }
+
+  /** The fit's corners with the edge anchor's correction, nudged toward where the board's edges are now. */
+  private anchor(frame: Gray, fitted: Vec2[], exclude: Vec2[]): Vec2[] {
+    if (!this.anchored) {
+      this.across = { nut: 0, fret: 0 };
+      return fitted;
+    }
+    const shifted = shiftCorners(fitted, this.across);
+    const off = this.edges && measureShift(frame, shifted, this.edges, exclude, HAND_EXCLUSION);
+    if (!off) return shifted;
+    const nudge = (v: number, d: number) =>
+      Math.max(-ANCHOR_MAX, Math.min(ANCHOR_MAX, v + ANCHOR_GAIN * Math.sign(d) * Math.max(0, Math.abs(d) - ANCHOR_DEADBAND)));
+    this.across = { nut: nudge(this.across.nut, off.nut), fret: nudge(this.across.fret, off.fret) };
+    return shiftCorners(fitted, this.across);
   }
 
   get featureCount(): number {
@@ -502,24 +536,25 @@ export class NeckTracker {
       kept.map((f) => f.current),
       this.random,
     );
-    if (!fit) return this.reacquire(next, kept);
+    if (!fit) return this.reacquire(frame, next, kept, exclude);
     this.lastGood = fit.h;
     // Points that disagree with the neck's motion were on a finger or lost
     // their match: drop them for good.
     this.features = kept.filter((_, i) => fit.inliers[i]);
-    const corners = this.referenceCorners.map((c) => applyHomography(fit.h, c));
+    const fitted = this.referenceCorners.map((c) => applyHomography(fit.h, c));
 
     const inlierCount = fit.inliers.filter(Boolean).length;
     if (this.features.length < REDETECT_BELOW && inlierCount >= REDETECT_MIN_INLIERS && fit.residual <= REDETECT_MAX_RESIDUAL) {
       // Top up from what's visible now; their calibration-frame position is
-      // where the current fit says they came from.
-      const back = solveHomography(corners, this.referenceCorners);
+      // where the current fit says they came from (the fit's own corners: the
+      // anchor's correction rides on top of the fit, it isn't part of it).
+      const back = solveHomography(fitted, this.referenceCorners);
       if (back) {
-        const fresh = findCorners(next[0], neckRegion(corners), exclude, this.features.map((f) => f.current));
+        const fresh = findCorners(next[0], neckRegion(fitted), exclude, this.features.map((f) => f.current));
         for (const p of fresh) this.features.push({ reference: applyHomography(back, p), current: p });
       }
     }
-    return { corners, tracked: kept.length, inliers: inlierCount };
+    return { corners: this.anchor(frame, fitted, exclude), tracked: kept.length, inliers: inlierCount };
   }
 
   /**
@@ -528,7 +563,7 @@ export class NeckTracker {
    * Lucas-Kanade's pyramid reaches a few dozen pixels, so a guitar put back
    * roughly where it was is found; one somewhere else stays lost (recalibrate).
    */
-  private reacquire(next: Pyramid, kept: Feature[]): TrackResult {
+  private reacquire(frame: Gray, next: Pyramid, kept: Feature[], exclude: Vec2[]): TrackResult {
     const found: Feature[] = [];
     for (const reference of this.referencePoints) {
       const guess = applyHomography(this.lastGood, reference);
@@ -550,7 +585,7 @@ export class NeckTracker {
     this.lastGood = fit.h;
     this.features = found.filter((_, i) => fit.inliers[i]);
     return {
-      corners: this.referenceCorners.map((c) => applyHomography(fit.h, c)),
+      corners: this.anchor(frame, this.referenceCorners.map((c) => applyHomography(fit.h, c)), exclude),
       tracked: found.length,
       inliers: this.features.length,
     };

@@ -148,13 +148,12 @@ function peaks(u: number[], profile: number[]): number[] {
   return found;
 }
 
-/** Least squares for y = a + b·x (+ c·x²); null if singular. */
-function fitCurve(xs: number[], ys: number[], quadratic: boolean): number[] | null {
-  const m = quadratic ? 3 : 2;
+/** Least squares for ys ≈ rows · coef; null if singular. */
+function leastSquares(rows: number[][], ys: number[]): number[] | null {
+  const m = rows[0]?.length ?? 0;
   const ata = Array.from({ length: m }, () => new Array(m).fill(0));
   const aty = new Array(m).fill(0);
-  xs.forEach((x, i) => {
-    const row = quadratic ? [1, x, x * x] : [1, x];
+  rows.forEach((row, i) => {
     for (let r = 0; r < m; r++) {
       aty[r] += row[r] * ys[i];
       for (let c = 0; c < m; c++) ata[r][c] += row[r] * row[c];
@@ -173,8 +172,13 @@ function fitCurve(xs: number[], ys: number[], quadratic: boolean): number[] | nu
       for (let k = col; k <= m; k++) a[row][k] -= f * a[col][k];
     }
   }
-  const coef = a.map((row, i) => row[m] / row[i]);
-  return quadratic ? coef : [...coef, 0];
+  return a.map((row, i) => row[m] / row[i]);
+}
+
+/** Least squares for y = a + b·x (+ c·x²); null if singular. */
+function fitCurve(xs: number[], ys: number[], quadratic: boolean): number[] | null {
+  const coef = leastSquares(xs.map((x) => (quadratic ? [1, x, x * x] : [1, x])), ys);
+  return coef && (quadratic ? coef : [...coef, 0]);
 }
 
 const curveAt = (c: number[], x: number) => c[0] + c[1] * x + c[2] * x * x;
@@ -270,4 +274,55 @@ export function detectFretWires(gray: Gray, cal: Calibration): FretWires | null 
   // Whichever polarity explains more wires; ties to the tighter fit.
   candidates.sort((a, b) => b.matches - a.matches || a.result.residual - b.result.residual);
   return candidates[0].result;
+}
+
+// ------------------------------------------------------------ following
+
+/** How far a wire is looked for from where it was last frame, as a share of the fret space there. */
+const FOLLOW_WINDOW = 0.3;
+/** Fewest wires, and fewest frets between the first and last, that a frame's correction is fitted on. */
+const FOLLOW_MIN = 6;
+const FOLLOW_SPAN = 6;
+
+/** u' = (a·u + b) / (c·u + 1): how a line's points move when it turns toward or away from the camera. */
+const projectiveAt = (p: number[], x: number) => (p[0] * x + p[1]) / (p[2] * x + 1);
+
+/**
+ * Follows the measured wires from frame to frame (an experiment, /dev/camera).
+ * Neck following moves the calibration as a whole (move, turn, scale), which
+ * can't foreshorten the neck: when the guitar comes nearer or turns toward
+ * the camera, the far frets slide off the grid more than the near ones. Each
+ * wire is looked for near where it was last frame (`previous`), and a 1-D
+ * perspective map from the wires as first measured (`reference`) to the ones
+ * found is fitted, so wires under the hand move with the rest. All in u, the
+ * calibration's neck plane. null when too few wires show: keep the last ones.
+ */
+export function followWires(gray: Gray, cal: Calibration, reference: number[], previous: number[]): number[] | null {
+  const { u, bright } = ridgeProfile(gray, cal);
+  let best: { wires: number[]; count: number } | null = null;
+  // Both polarities, as when measuring: whichever explains more wires.
+  for (const profile of [bright, bright.map((v) => -v)]) {
+    const found = peaks(u, profile);
+    const pairs: { n: number; x: number; y: number; space: number }[] = [];
+    for (let n = 1; n <= LAST_READ_FRET; n++) {
+      const space = previous[n] - previous[n - 1];
+      const peak = nearest(found, previous[n], FOLLOW_WINDOW * space);
+      if (peak !== null) pairs.push({ n, x: reference[n], y: peak, space });
+    }
+    // Fit, drop the matches far off it (a string glint, a knuckle), fit again.
+    let kept = pairs;
+    let map: number[] | null = null;
+    for (let round = 0; round < 2 && kept.length >= FOLLOW_MIN; round++) {
+      map = leastSquares(kept.map((p) => [p.x, 1, -p.x * p.y]), kept.map((p) => p.y));
+      if (!map) break;
+      const m = map;
+      kept = pairs.filter((p) => Math.abs(projectiveAt(m, p.x) - p.y) < AGREE * p.space);
+    }
+    if (!map || kept.length < FOLLOW_MIN || kept[kept.length - 1].n - kept[0].n < FOLLOW_SPAN) continue;
+    if (best && kept.length <= best.count) continue;
+    const m = map;
+    const wires = reference.map((r) => projectiveAt(m, r));
+    if (wires.every((w, n) => n === 0 || w > wires[n - 1])) best = { wires, count: kept.length };
+  }
+  return best?.wires ?? null;
 }
