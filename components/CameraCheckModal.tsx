@@ -78,7 +78,7 @@ export default function CameraCheckModal({
   });
 
   // Fingertip dots on the video match the diagram's rings: green where the
-  // diagram has that finger, red where it doesn't, accent when unused/unseen.
+  // diagram has that finger, amber where it doesn't, accent when unused/unseen.
   const { videoRef, canvasRef, ...cam } = useFingerCamera({
     target: () => chordRef.current,
     fingerColor: (finger, reading, locked) => {
@@ -88,7 +88,7 @@ export default function CameraCheckModal({
       const status = checkChord(current, fingerReadings(finger, reading))[finger - 1].status;
       if (status === "ok") return cssColor("--difficulty-facil", "#2a7345");
       if (status === "unused") return undefined;
-      return cssColor("--difficulty-dificil", "#a83f2e");
+      return cssColor("--difficulty-media", "#b8862e");
     },
   });
   const { stop } = cam;
@@ -445,7 +445,7 @@ export default function CameraCheckModal({
                 )}
               </div>
               {cam.precision === "high" && cam.highStatus !== "ready" && (
-                <p className={cam.highStatus === "failed" ? "text-difficulty-dificil" : "text-muted"} role="status">
+                <p className={cam.highStatus === "failed" ? "text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]" : "text-muted"} role="status">
                   {t(cam.highStatus === "failed" ? "camera.precisionFailed" : "camera.precisionLoading")}
                 </p>
               )}
@@ -466,12 +466,12 @@ export default function CameraCheckModal({
           )}
 
           {(cam.status === "denied" || cam.status === "unavailable" || cam.status === "error") && (
-            <p className="text-sm text-difficulty-dificil" role="status">
+            <p className="text-sm text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]" role="status">
               {t(cam.status === "denied" ? "camera.denied" : cam.status === "unavailable" ? "camera.unavailable" : "camera.error")}
             </p>
           )}
           {(mic.status === "denied" || mic.status === "unavailable") && (
-            <p className="text-sm text-difficulty-dificil" role="status">
+            <p className="text-sm text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]" role="status">
               {t(mic.status === "denied" ? "camera.micDenied" : "camera.micUnavailable")}
             </p>
           )}
@@ -493,19 +493,19 @@ export default function CameraCheckModal({
               </p>
             </div>
           )}
-          {cam.calError && <p className="text-sm text-difficulty-dificil">{t(`camera.calError.${cam.calError}` as TKey)}</p>}
+          {cam.calError && <p className="text-sm text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]">{t(`camera.calError.${cam.calError}` as TKey)}</p>}
           {/* Dark breaks the reading, so it gets a hint of the warning red, mixed
               halfway to grey: noticed, not alarming. A smudge or glare is plain grey. */}
           {running && cam.lightIssue && (
             <p
-              className={`text-sm ${cam.lightIssue === "dark" ? "text-[color-mix(in_oklab,var(--difficulty-dificil)_50%,var(--muted))]" : "text-muted"}`}
+              className={`text-sm ${cam.lightIssue === "dark" ? "text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]" : "text-muted"}`}
               role="status"
             >
               {t(`camera.light.${cam.lightIssue}` as TKey)}
             </p>
           )}
           {cam.calibrated && cam.neckState.state === "lost" && (
-            <p className="text-sm text-difficulty-dificil" role="status">
+            <p className="text-sm text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]" role="status">
               {t("camera.lost")}
             </p>
           )}
@@ -544,7 +544,7 @@ export default function CameraCheckModal({
           </div>
           {running && fromFile && <RecordingControls videoRef={videoRef} />}
           {running && cam.refinerFailed && (
-            <p className="text-sm text-difficulty-dificil" role="status">
+            <p className="text-sm text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]" role="status">
               {t("camera.refinerFailed")}
             </p>
           )}
@@ -594,14 +594,14 @@ export default function CameraCheckModal({
                   {verdict && (
                     <p
                       className={`font-medium ${
-                        verdictGood ? "text-difficulty-facil" : verdict.kind === "soundsRight" ? "" : "text-difficulty-dificil"
+                        verdictGood ? "text-difficulty-facil" : verdict.kind === "soundsRight" ? "" : "text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]"
                       }`}
                     >
                       {verdictText(verdict)}
                     </p>
                   )}
                   {verdictIssues.length > 0 && (
-                    <ul className="flex flex-col gap-0.5 text-difficulty-dificil">
+                    <ul className="flex flex-col gap-0.5 text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]">
                       {verdictIssues.map((issue) => (
                         <li key={issue.string}>{issueText(issue)}</li>
                       ))}
@@ -616,7 +616,7 @@ export default function CameraCheckModal({
                   )}
                   <p
                     className={`flex items-center gap-1.5 text-xs ${
-                      strum.matches ? "text-difficulty-facil" : strum.heard ? "text-difficulty-dificil" : "text-muted"
+                      strum.matches ? "text-difficulty-facil" : strum.heard ? "text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]" : "text-muted"
                     }`}
                   >
                     <WaveformIcon size={16} aria-hidden className="shrink-0" />
@@ -631,7 +631,7 @@ export default function CameraCheckModal({
                   </p>
                   <p
                     className={`flex items-center gap-1.5 text-xs ${
-                      strumCamera === "right" ? "text-difficulty-facil" : strumCamera === "wrong" ? "text-difficulty-dificil" : "text-muted"
+                      strumCamera === "right" ? "text-difficulty-facil" : strumCamera === "wrong" ? "text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]" : "text-muted"
                     }`}
                   >
                     <HandIcon size={16} aria-hidden className="shrink-0" />
@@ -705,7 +705,7 @@ export default function CameraCheckModal({
                             ? "border-difficulty-facil bg-difficulty-facil text-background"
                             : unused
                               ? "border-line text-muted"
-                              : "border-difficulty-dificil text-difficulty-dificil"
+                              : "border-difficulty-media text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]"
                         }`}
                       >
                         {c.finger}
@@ -722,7 +722,7 @@ export default function CameraCheckModal({
                       </div>
                       <span
                         className={`inline-flex items-center gap-1 text-xs font-medium leading-6 ${
-                          ok ? "text-difficulty-facil" : unused ? "text-muted" : "text-difficulty-dificil"
+                          ok ? "text-difficulty-facil" : unused ? "text-muted" : "text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]"
                         }`}
                       >
                         {cam.locked[c.finger - 1] && <LockIcon size={14} aria-label={t("camera.locked")} />}
@@ -803,7 +803,7 @@ function StringRow({
                   ? "border-line/60 text-muted/60"
                   : r === "unknown"
                     ? "border-dashed border-line text-muted"
-                    : "border-difficulty-dificil bg-difficulty-dificil text-background"
+                    : "border-difficulty-media text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]"
             }`}
           >
             {6 - s}

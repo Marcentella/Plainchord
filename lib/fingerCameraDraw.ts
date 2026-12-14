@@ -169,6 +169,13 @@ export function drawFingertip(
 /** How far into its fret space a target sits: just behind the wire, where a finger should press. */
 const TARGET_ALONG = 0.65;
 
+/** Where a locked finger's dot settles (the magnet): its target ring's center, in image coordinates (0-1). */
+export function targetPoint(cal: Calibration, target: Expected): { x: number; y: number } {
+  const back = wireAt(target.fret - 1, cal.wires);
+  const front = wireAt(target.fret, cal.wires);
+  return imageAt(cal, back + (front - back) * TARGET_ALONG, target.strings[0] / 5);
+}
+
 /**
  * Where the chord wants each finger, drawn on the neck itself: an open white
  * ring sized to the strings around it (so it shrinks with the neck when the

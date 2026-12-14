@@ -49,7 +49,7 @@ import { FingerLock, ReadingStabilizer, expectedFingers, type FingerPosition, ty
 import { COVERED_BELOW, targetSimilarity, type NeckSnapshot } from "./neckCover";
 import type { Chord } from "./chords";
 import { micErrorFor } from "./micInput";
-import { cssColor, drawClicks, drawFingertip, drawGrid, drawNeckPoints, drawSkeleton, drawTargets } from "./fingerCameraDraw";
+import { cssColor, drawClicks, drawFingertip, drawGrid, drawNeckPoints, drawSkeleton, drawTargets, targetPoint } from "./fingerCameraDraw";
 import { detectFretWires } from "./fretDetection";
 import { TipOffsets } from "./fingerRefiner";
 import { createFingerRefiner, type FingerRefiner } from "./fingerRefinerModel";
@@ -80,6 +80,8 @@ const REFINER_RTM_MODEL = "/models/fingertip-refiner-rtm-v1.onnx";
 const REFINER_RUNTIME = "/onnxruntime/1.31.1/";
 /** Fretting hand gone this long: forget its filtered positions instead of gliding from stale ones. */
 const LOST_HAND_MS = 300;
+// Share of the way a drawn dot moves toward its goal each frame (~0.3 s at 10-15 fps).
+const GLIDE = 0.3;
 /**
  * Neck following runs on a downscaled grayscale copy of the frame: optical
  * flow needs texture, not resolution, and at 480 px wide a frame costs
@@ -356,6 +358,11 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       const stabilizer = new ReadingStabilizer();
       const fingerLock = new FingerLock();
       const tipOffsets = new TipOffsets();
+      // The dots as drawn: a locked finger's glides onto its target ring and stays
+      // still there (the magnet); unlocked, it glides back to the tracked tip.
+      // Visual only: the readings never use these. ponytail: a fixed share per
+      // frame, so the glide takes a little longer at low fps.
+      const drawnTips: ({ x: number; y: number } | null)[] = [null, null, null, null];
       let refining = false;
       // Which models the current offsets came from: switching precision drops them.
       let offsetsFrom: Precision = "normal";
@@ -605,9 +612,18 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         if (cal && chord) drawTargets(ctx, cal, expectedFingers(chord), lockedNow, w, h, scale);
         if (cal && smoothed) {
           const accent = cssColor("--accent", "#b8492a");
-          tips.forEach((tip, i) =>
-            drawFingertip(ctx, tip, i + 1, fingerColor?.(i + 1, shown[i], lockedNow[i]) ?? accent, w, h, scale, mirror, caption?.(previous[i]), lockedNow[i]),
-          );
+          const targets = chord ? expectedFingers(chord) : null;
+          tips.forEach((tip, i) => {
+            const target = targets?.[i];
+            const goal = lockedNow[i] && target && target.fret >= 1 ? targetPoint(cal, target) : tip;
+            const was = drawnTips[i];
+            const k = reducedMotion || !was ? 1 : GLIDE;
+            const at = was ? { x: was.x + (goal.x - was.x) * k, y: was.y + (goal.y - was.y) * k } : goal;
+            drawnTips[i] = at;
+            drawFingertip(ctx, at, i + 1, fingerColor?.(i + 1, shown[i], lockedNow[i]) ?? accent, w, h, scale, mirror, caption?.(previous[i]), lockedNow[i]);
+          });
+        } else {
+          drawnTips.fill(null);
         }
         if (!smoothed && now - lastSeen > LOST_HAND_MS) {
           filters.forEach((f) => {
