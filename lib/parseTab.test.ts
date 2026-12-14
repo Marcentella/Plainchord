@@ -355,24 +355,3 @@ test("the labels' tuning is kept when it isn't standard (drop D, a half step dow
   if (!standard.ok) return;
   assert.equal(standard.tab.tuning, undefined);
 });
-
-test("the example tab parses cleanly and every bar of its rhythm adds up to 4/4", async () => {
-  const { EXAMPLE_TAB, buildExampleTab } = await import("./exampleTab.ts");
-  const result = parseTab(EXAMPLE_TAB);
-  assert.equal(result.ok, true);
-  if (!result.ok) return;
-  assert.equal(result.ignoredChars, 0);
-  assert.equal(result.skippedBlocks, 0);
-  const techniques = new Set(result.tab.beats.flatMap((b) => b.notes.flatMap((n) => n.techniques)));
-  assert.deepEqual([...techniques].sort(), ["/", "b", "h", "p", "~"]);
-
-  const tab = buildExampleTab("Ejemplo");
-  assert.equal(tab.tempo, 80);
-  const perBar = new Map<number, number>();
-  for (const beat of tab.beats) {
-    assert.ok(beat.duration! > 0);
-    perBar.set(beat.bar, (perBar.get(beat.bar) ?? 0) + beat.duration!);
-  }
-  assert.deepEqual([...perBar.values()], [4, 4, 4, 4, 4]);
-  assert.equal(tab.beats.at(-1)!.notes.length, 5); // the closing Am
-});

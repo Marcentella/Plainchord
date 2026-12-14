@@ -32,7 +32,9 @@ export type GuideVisual =
 export type GuideBlock =
   | ({ type: "text" | "mnemonic" | "mistake" } & Localized)
   | ({ type: "visual" } & GuideVisual)
-  | { type: "link"; to: "chords" | "tab" | "glossary" | "tuner" };
+  | { type: "link"; to: "chords" | "tab" | "glossary" | "tuner" }
+  /** "Practícalo" links that open these exercises on /tablatura (lib/exercises.ts ids). */
+  | { type: "exercises"; ids: string[] };
 
 export type GuideArticle = {
   /** Spanish slug, also the [slug] param (see SUBPAGES in i18n/routes.ts). */

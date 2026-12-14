@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowCounterClockwiseIcon, CaretDownIcon, CircleNotchIcon, EyeIcon, FolderOpenIcon, MicrophoneIcon, PauseIcon, PlayIcon, RepeatIcon, SpeakerHighIcon, SpeakerXIcon, StopIcon, ToolboxIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CaretDownIcon, BarbellIcon, CircleNotchIcon, FolderOpenIcon, MicrophoneIcon, PauseIcon, PlayIcon, RepeatIcon, SpeakerHighIcon, SpeakerXIcon, StopIcon, ToolboxIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import LoadOutline from "@/components/LoadOutline";
 import PracticeToolbox from "@/components/PracticeToolbox";
 import { parseTab, MAX_BEATS } from "@/lib/parseTab";
-import { EXAMPLE_TAB, buildExampleTab } from "@/lib/exampleTab";
+import { buildExercise, isExerciseId, type ExerciseId } from "@/lib/exercises";
 import { EXTRA_ORDER, FEELS, FEEL_ORDER, feelOptions, generateTab, type Feel, type GenerateOptions } from "@/lib/generateTab";
 import { findChord, type Chord } from "@/lib/chords";
 import { formatChord } from "@/lib/notation";
@@ -14,6 +14,7 @@ import type { Tab } from "@/lib/tab";
 import TabRenderer, { type TabRendererHandle } from "@/components/TabRenderer";
 import TabHistoryMenu from "@/components/TabHistoryMenu";
 import RecordTabModal from "@/components/RecordTabModal";
+import ExercisesModal from "@/components/ExercisesModal";
 import { listTabHistory, saveTabToHistory, deleteTabFromHistory, renameTabInHistory, type TabHistoryEntry } from "@/lib/tabHistory";
 import EditableTitle from "@/components/EditableTitle";
 import { usePlayhead } from "@/lib/usePlayhead";
@@ -116,6 +117,7 @@ export default function Tablatura() {
   // piece of state a future tap-tempo tool would also write into.
   const [bpmOverride, setBpmOverride] = useState<number | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
+  const [exercisesOpen, setExercisesOpen] = useState(false);
   // Practice toolbox (components/PracticeToolbox.tsx). Per visit, not saved:
   // a loop belongs to the tab on screen, and a new tab clears it.
   const [loop, setLoop] = useState<LoopSpan | null>(null);
@@ -169,6 +171,10 @@ export default function Tablatura() {
       showGenerated(fromChords, feelOptions("calm"));
       window.history.replaceState(null, "", location.pathname);
     }
+    // An exercise link (the Guía's "Practícalo", or a reload while one is
+    // open): it stays in the URL, since exercises never enter the history.
+    const exercise = new URLSearchParams(location.search).get("exercise");
+    if (isExerciseId(exercise)) loadExercise(exercise);
     listTabHistory()
       .then((entries) => {
         if (cancelled) return;
@@ -209,14 +215,22 @@ export default function Tablatura() {
     setLoop(null);
   }
 
-  function showTab(tab: Tab, notices: string[]) {
+  // `save` false only for exercises: the history is the user's own tabs.
+  // Anything else replacing an exercise also drops its ?exercise= link.
+  function showTab(tab: Tab, notices: string[], save = true) {
     setState({ kind: "ok", tab, notices });
     setExpanded(false);
     setBpmOverride(null);
     clearLoop();
+    if (!save) return;
+    dropExerciseLink();
     saveTabToHistory(tab)
       .then(refreshHistory)
       .catch(() => {});
+  }
+
+  function dropExerciseLink() {
+    if (new URLSearchParams(location.search).has("exercise")) window.history.replaceState(null, "", location.pathname);
   }
 
   // `title`: a feel or extra switched in place keeps the tab's current name
@@ -234,12 +248,14 @@ export default function Tablatura() {
     setState({ ...state, tab: { ...state.tab, title } });
   }
 
-  // An original exercise (lib/exampleTab.ts), for whoever arrives without a
-  // tab of their own. Fills the box too, so it shows what a paste looks like.
-  function loadExample() {
+  // An exercise (lib/exercises.ts), kept out of the history and linked by
+  // URL instead. Fills the box too, so it shows what a paste looks like.
+  function loadExercise(id: ExerciseId) {
     userInteractedRef.current = true;
-    setText(EXAMPLE_TAB);
-    showTab(buildExampleTab(t("tab.exampleTitle")), []);
+    const { text, tab } = buildExercise(id, t(`exercise.${id}.title`));
+    setText(text);
+    showTab(tab, [], false);
+    window.history.replaceState(null, "", `${location.pathname}?exercise=${id}`);
   }
 
   function applyTextChange(value: string) {
@@ -299,6 +315,7 @@ export default function Tablatura() {
   }
 
   function handleSelectHistoryEntry(entry: TabHistoryEntry) {
+    dropExerciseLink();
     setState({ kind: "ok", tab: entry.tab, notices: [] });
     setExpanded(false);
     setBpmOverride(null);
@@ -446,8 +463,7 @@ export default function Tablatura() {
 
       {showInput && (
         // One label line, the box (six rows, so its placeholder already shows
-        // the format), then the two other ways in as a matching pair of tool
-        // pills, and the one line that says what PlainChord does with it.
+        // the format), then the other ways in: open a file, or pick an exercise.
         <div className="w-full max-w-xl flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-4">
             <label htmlFor="tab-input" className="text-sm font-medium">
@@ -506,12 +522,13 @@ export default function Tablatura() {
             <span className="text-xs text-muted">{t("tab.fileFormats")}</span>
             <button
               type="button"
-              onClick={loadExample}
+              onClick={() => setExercisesOpen(true)}
               disabled={isImporting}
+              aria-haspopup="dialog"
               className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-1.5 text-sm font-medium select-none transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50 disabled:pointer-events-none"
             >
-              <EyeIcon size={16} aria-hidden className="text-accent" />
-              {t("tab.exampleLink")}
+              <BarbellIcon size={16} aria-hidden className="text-accent" />
+              {t("tab.exercisesButton")}
             </button>
             {debug && (
               <button
@@ -525,7 +542,6 @@ export default function Tablatura() {
               </button>
             )}
           </div>
-          <p className="text-xs text-muted">{t("tab.inputHint")}</p>
         </div>
       )}
 
@@ -808,6 +824,8 @@ export default function Tablatura() {
           )}
         </div>
       )}
+
+      <ExercisesModal open={exercisesOpen} onClose={() => setExercisesOpen(false)} onPick={loadExercise} />
 
       <RecordTabModal
         open={recordOpen}

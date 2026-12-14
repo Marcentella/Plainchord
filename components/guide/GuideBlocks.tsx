@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRightIcon, LightbulbIcon, WarningIcon } from "@phosphor-icons/react/ssr";
+import { ArrowRightIcon, BarbellIcon, LightbulbIcon, WarningIcon } from "@phosphor-icons/react/ssr";
+import { isExerciseId } from "@/lib/exercises";
 import GuideVisual from "@/components/guide/GuideVisual";
 import TryTuner from "@/components/guide/TryTuner";
 import { splitBold, type GuideBlock } from "@/lib/guide";
@@ -68,6 +69,17 @@ export default function GuideBlocks({ blocks, locale, t }: { blocks: GuideBlock[
             {t(LINK_LABEL[block.to])}
             <ArrowRightIcon size={16} aria-hidden />
           </Link>
+        );
+      case "exercises":
+        return (
+          <div key={i} className="flex flex-col gap-2">
+            {block.ids.filter(isExerciseId).map((id) => (
+              <Link key={id} href={`${href("tab", locale)}?exercise=${id}`} className={LINK_CLASS}>
+                <BarbellIcon size={16} aria-hidden />
+                {t("exercise.practice", { exercise: t(`exercise.${id}.title`) })}
+              </Link>
+            ))}
+          </div>
         );
     }
   });

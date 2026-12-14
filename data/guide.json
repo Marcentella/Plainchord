@@ -243,7 +243,8 @@
           "type": "mistake",
           "es": "Confundir el número del dedo con el del traste. En un diagrama, el número dentro del punto es el dedo; el traste es la fila donde está el punto.",
           "en": "Mixing up the finger number with the fret number. In a diagram, the number inside the dot is the finger; the fret is the row the dot sits in."
-        }
+        },
+        { "type": "exercises", "ids": ["arana"] }
       ]
     },
     "diagramas-de-acordes": {
@@ -395,7 +396,8 @@
           "en": "The letters and signs between the numbers (h, p, b, /…) are techniques, and each one is explained in the Glossary."
         },
         { "type": "link", "to": "glossary" },
-        { "type": "link", "to": "tab" }
+        { "type": "link", "to": "tab" },
+        { "type": "exercises", "ids": ["ligados", "slides", "bends"] }
       ]
     },
     "dificultad": {
@@ -698,7 +700,8 @@
           "type": "mistake",
           "es": "Subir siempre de dos en dos trastes. Sin los dos saltos de un traste, la escala suena extraña, como si no supiera dónde termina. Los semitonos van entre la 3ª y la 4ª nota, y entre la 7ª y la 8ª.",
           "en": "Always climbing two frets at a time. Without its two one-fret jumps the scale sounds strange, as if it didn't know where to end. The half steps go between the 3rd and 4th notes, and between the 7th and 8th."
-        }
+        },
+        { "type": "exercises", "ids": ["escala-mayor"] }
       ]
     },
     "que-es-un-acorde": {
@@ -742,7 +745,8 @@
           "es": "Creer que más cuerdas es más notas. Un Re (D) de cuatro cuerdas y un Mi (E) de seis tienen lo mismo: tres notas. Las cuerdas de más solo repiten.",
           "en": "Thinking more strings means more notes. A four-string D and a six-string E have the same: three notes. The extra strings only repeat."
         },
-        { "type": "link", "to": "chords" }
+        { "type": "link", "to": "chords" },
+        { "type": "exercises", "ids": ["arpegios"] }
       ]
     },
     "mayor-y-menor": {
@@ -983,7 +987,8 @@
           "es": "Detener la mano en los golpes que no suenan. Si paras a esperar, el siguiente golpe llega tarde o en la dirección equivocada. Deja que la mano siga yendo y viniendo; solo aléjala un poco de las cuerdas.",
           "en": "Stopping the hand on the strokes that don't sound. If you stop and wait, the next stroke comes late or in the wrong direction. Let the hand keep swinging; just move it a little away from the strings."
         },
-        { "type": "link", "to": "chords" }
+        { "type": "link", "to": "chords" },
+        { "type": "exercises", "ids": ["rasgueo"] }
       ]
     },
     "progresiones": {
