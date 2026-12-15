@@ -46,7 +46,7 @@ import {
 import { FINGERTIP_FILTER, OneEuroFilter, type OneEuroSettings } from "./oneEuroFilter";
 import { JumpGate } from "./jumpGate";
 import { NeckTracker, type Gray } from "./neckTracking";
-import { FingerLock, ReadingStabilizer, expectedFingers, type FingerPosition, type FingerReading, type LockVia } from "./chordFingerCheck";
+import { FingerLock, ReadingStabilizer, expectedFingers, matchFingering, type FingerPosition, type FingerReading, type LockVia } from "./chordFingerCheck";
 import { COVERED_BELOW, targetSimilarity, type NeckSnapshot } from "./neckCover";
 import type { Chord } from "./chords";
 import { micErrorFor } from "./micInput";
@@ -113,7 +113,7 @@ export type FingerCameraOptions = {
   /** Text above each fingertip, e.g. the dev page's "c5 t3". */
   caption?: (reading: FingerReading) => string | undefined;
   /** Fingertip dot color (finger 1-4 and its stable reading); the accent color otherwise. */
-  fingerColor?: (finger: number, reading: FingerReading, locked: boolean) => string | undefined;
+  fingerColor?: (finger: number, reading: FingerReading, locked: boolean, chord: Chord | undefined) => string | undefined;
   /** The chord being checked, read every frame. With one, fingers that read
    *  right lock in place (lib/chordFingerCheck.ts's FingerLock). */
   target?: () => Chord | undefined;
@@ -721,7 +721,9 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         positionsRef.current = positions;
         // The lock runs every frame, hand or no hand: a locked finger that
         // drops out of view gets its grace period instead of vanishing.
-        const chord = cal ? target?.() : undefined;
+        // The target in whichever accepted fingering the hand is using.
+        const wanted = cal ? target?.() : undefined;
+        const chord = wanted && matchFingering(wanted, stable);
         let lockedNow = [false, false, false, false];
         if (chord) {
           const tried = experiments?.();
@@ -752,7 +754,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
             const k = reducedMotion || !was ? 1 : GLIDE;
             const at = was ? { x: was.x + (goal.x - was.x) * k, y: was.y + (goal.y - was.y) * k } : goal;
             drawnTips[i] = at;
-            drawFingertip(ctx, at, i + 1, fingerColor?.(i + 1, shown[i], lockedNow[i]) ?? accent, w, h, scale, mirror, caption?.(previous[i]), lockedNow[i]);
+            drawFingertip(ctx, at, i + 1, fingerColor?.(i + 1, shown[i], lockedNow[i], chord) ?? accent, w, h, scale, mirror, caption?.(previous[i]), lockedNow[i]);
           });
         } else {
           drawnTips.fill(null);

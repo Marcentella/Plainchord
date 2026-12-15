@@ -66,6 +66,22 @@ export function checkChord(chord: Chord, readings: FingerReading[]): FingerCheck
   });
 }
 
+/**
+ * The chord with the fingering the readings put the most fingers right on:
+ * its diagram's, or one of its `alternates`. Ties keep the diagram's.
+ */
+export function matchFingering(chord: Chord, readings: FingerReading[]): Chord {
+  const right = (c: Chord) => checkChord(c, readings).filter((check) => check.status === "ok").length;
+  let best = chord;
+  let bestRight = chord.alternates ? right(chord) : 0;
+  for (const fingers of chord.alternates ?? []) {
+    const alternate = { ...chord, fingers };
+    const r = right(alternate);
+    if (r > bestRight) [best, bestRight] = [alternate, r];
+  }
+  return best;
+}
+
 /** Every finger the chord uses is where the diagram puts it. */
 export function allInPlace(checks: FingerCheck[]): boolean {
   const used = checks.filter((c) => c.status !== "unused");
@@ -158,7 +174,7 @@ export class FingerLock {
   private okSince: (number | null)[] = [null, null, null, null];
   private lastNear: number[] = [0, 0, 0, 0];
   private via: (LockVia | null)[] = [null, null, null, null];
-  private chordName: string | null = null;
+  private chordKey: string | null = null;
 
   update(
     chord: Chord,
@@ -167,9 +183,11 @@ export class FingerLock {
     timeMs: number,
     mode: LockMode = {},
   ): { readings: FingerReading[]; locked: boolean[]; via: (LockVia | null)[] } {
-    if (chord.name !== this.chordName) {
+    // A new chord, or the same one played with another fingering: the targets moved.
+    const key = `${chord.name}:${chord.fingers.join()}`;
+    if (key !== this.chordKey) {
       this.reset();
-      this.chordName = chord.name;
+      this.chordKey = key;
     }
     const expected = expectedFingers(chord);
     const checks = checkChord(chord, stable);
@@ -214,7 +232,7 @@ export class FingerLock {
     this.okSince = [null, null, null, null];
     this.lastNear = [0, 0, 0, 0];
     this.via = [null, null, null, null];
-    this.chordName = null;
+    this.chordKey = null;
   }
 }
 

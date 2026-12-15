@@ -10,7 +10,7 @@ import ChordProgressionInput from "@/components/ChordProgressionInput";
 import { useT } from "@/i18n/LocaleProvider";
 import type { TKey } from "@/i18n/t";
 import type { Chord } from "@/lib/chords";
-import { allInPlace, checkChord, type Expected, type FingerReading } from "@/lib/chordFingerCheck";
+import { allInPlace, checkChord, matchFingering, type Expected, type FingerReading } from "@/lib/chordFingerCheck";
 import { CALIBRATION_FRETS, type CalibrationFret } from "@/lib/fretMapping";
 import { formatChord } from "@/lib/notation";
 import { useNotation } from "@/lib/useNotation";
@@ -89,8 +89,7 @@ export default function CameraCheckModal({
   const { videoRef, canvasRef, ...cam } = useFingerCamera({
     target: () => chordRef.current,
     experiments: () => ({ wide: false, rescue: false, ...neckOptions.current }),
-    fingerColor: (finger, reading, locked) => {
-      const current = chordRef.current;
+    fingerColor: (finger, reading, locked, current) => {
       if (locked) return cssColor("--difficulty-facil", "#2a7345");
       if (!current || !reading) return undefined;
       const status = checkChord(current, fingerReadings(finger, reading))[finger - 1].status;
@@ -138,7 +137,9 @@ export default function CameraCheckModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const checks = chord ? checkChord(chord, cam.stableReadings) : [];
+  // The chord as the hand is playing it, when it has another accepted fingering (G with 2-1).
+  const played = chord && matchFingering(chord, cam.stableReadings);
+  const checks = played ? checkChord(played, cam.stableReadings) : [];
   // A wrong finger sitting on a spot the chord does use (the ring finger on
   // the middle finger's spot) gets no mark there: a grey dot over the
   // diagram's own dot broke the shape and made it hard to read (real-camera
@@ -177,7 +178,7 @@ export default function CameraCheckModal({
   // The last strum: the camera's reading from the moment it started, the
   // sound once it rang, and the one verdict the two make together.
   const strum = mic.lastStrum;
-  const strumChecks = strum?.target && strum.snapshot.calibrated ? checkChord(strum.target, strum.snapshot.readings) : null;
+  const strumChecks = strum?.target && strum.snapshot.calibrated ? checkChord(matchFingering(strum.target, strum.snapshot.readings), strum.snapshot.readings) : null;
   const strumCamera = cameraState(strumChecks);
   const issues =
     strum?.target && strum.strings
@@ -703,7 +704,7 @@ export default function CameraCheckModal({
           )}
           {chord && (
             <div className="flex justify-center">
-              <ChordDiagram chord={chord} marks={marks} size={150} />
+              <ChordDiagram chord={played ?? chord} marks={marks} size={150} />
             </div>
           )}
           {!cam.calibrated ? (

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FingerLock, LOCK_MS, ReadingStabilizer, STABLE_MS, allInPlace, checkChord, expectedFingers, type FingerReading } from "./chordFingerCheck.ts";
+import { FingerLock, LOCK_MS, ReadingStabilizer, STABLE_MS, allInPlace, checkChord, expectedFingers, matchFingering, type FingerReading } from "./chordFingerCheck.ts";
 import type { Chord } from "./chords.ts";
 
 // Same shapes as data/chords.json (inlined: node:test can't resolve "@/").
@@ -148,4 +148,15 @@ test("FingerLock rescue: a tip close to its target locks only while the spot is 
   assert.equal(lock.update(C, off, near, 1500 + LOCK_MS, covered).locked[0], true);
   // Uncovered (the finger lifted) with the tip still read there: only the rescue held it, so it breaks.
   assert.equal(lock.update(C, off, near, 1600 + LOCK_MS, {}).locked[0], false);
+});
+
+test("matchFingering: G with middle and index on the low strings is accepted, the diagram's 3-2 still is", () => {
+  const g: Chord = { ...G, alternates: [[2, 1, 0, 0, 0, 3], [2, 1, 0, 0, 0, 4]] };
+  const twoOne = matchFingering(g, [{ string: 1, fret: 2 }, { string: 0, fret: 3 }, { string: 5, fret: 3 }, null]);
+  assert.deepEqual(twoOne.fingers, [2, 1, 0, 0, 0, 3]);
+  assert.ok(allInPlace(checkChord(twoOne, [{ string: 1, fret: 2 }, { string: 0, fret: 3 }, { string: 5, fret: 3 }, null])));
+  assert.equal(matchFingering(g, [null, { string: 1, fret: 2 }, { string: 0, fret: 3 }, { string: 5, fret: 3 }]), g);
+  // Nothing placed yet: the diagram's fingering; a chord without alternates comes back as is.
+  assert.equal(matchFingering(g, [null, null, null, null]), g);
+  assert.equal(matchFingering(C, [at(1, 3), null, null, null]), C);
 });

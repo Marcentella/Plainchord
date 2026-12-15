@@ -15,11 +15,14 @@ export const PROGRESSION_STORAGE_KEY = "progression";
  * frets/fingers: 6 entries, string order low E -> high e (E A D G B e).
  * frets: -1 = muted, 0 = open, >0 = fret number.
  * fingers: 0 = open/muted, 1-4 = finger (index..pinky). Ignored when fret <= 0.
+ * alternates: other fingerings the camera check accepts (G with middle and
+ * index on the low strings); the diagram shows `fingers`.
  */
 export type Chord = {
   name: string;
   frets: number[];
   fingers: number[];
+  alternates?: number[][];
 };
 
 export const allChords = chordsData as Chord[];
