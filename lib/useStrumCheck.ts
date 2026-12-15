@@ -85,6 +85,7 @@ export function useStrumCheck<T>({
   const [micSilent, setMicSilent] = useState(false);
   const [inputs, setInputs] = useState<{ id: string; label: string }[]>([]);
   const [inputId, setInputId] = useState<string | undefined>(undefined);
+  const [openedId, setOpenedId] = useState<string | undefined>(undefined); // what openMic picked when none was chosen
   const sound = useChordSound(); // demo: what the room hears
 
   const optionsRef = useRef({ target, onOnset });
@@ -127,6 +128,7 @@ export function useStrumCheck<T>({
         return;
       }
       micRef.current = mic;
+      if ("deviceId" in mic) setOpenedId(mic.deviceId);
       // Names only show once permission is granted, which it just was.
       if (!demo) void listInputs().then((list) => token === requestTokenRef.current && setInputs(list));
       const { default: Meyda } = await import("meyda");
@@ -234,7 +236,8 @@ export function useStrumCheck<T>({
     stop,
     /** Audio inputs to choose from (filled once listening has been allowed). */
     inputs,
-    inputId,
+    /** The input in use: the one chosen, else the one openMic picked. */
+    inputId: inputId ?? openedId,
     /** Switch input; restarts listening on it if it was on. */
     chooseInput: (id: string) => {
       setInputId(id);

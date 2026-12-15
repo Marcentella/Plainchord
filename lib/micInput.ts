@@ -3,30 +3,44 @@
  * (components/TunerModal.tsx) and chord play-along (lib/useChordPlayAlong.ts),
  * so both ask for the same raw signal and both release it the same way.
  */
-import type { Chord } from "./chords";
-import { strumAt, strumWave } from "./strum";
+import type { Chord } from "./chords.ts";
+import { strumAt, strumWave } from "./strum.ts";
 
 export type MicInput = {
   analyser: AnalyserNode;
   audioCtx: AudioContext;
   /** The raw mic signal, for consumers that need more than the analyser (recording, see components/RecordTabModal.tsx). */
   source: MediaStreamAudioSourceNode;
+  /** The input actually opened (may differ from the one asked for, see openMic). */
+  deviceId: string;
   /** Stops the tracks (not just the AudioContext) — that's what turns off the browser's "using your microphone" indicator and frees the hardware. */
   stop: () => void;
 };
 
 export type MicError = "denied" | "unavailable";
 
-/** `deviceId`: a specific input (an audio interface rather than the webcam's mic); the browser's default otherwise. */
-export async function openMic(fftSize: number, deviceId?: string): Promise<MicInput> {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    throw new DOMException("No microphone API in this browser", "NotFoundError");
-  }
+// Names of guitar audio interfaces and amp/pedal USB outputs: a cleaner,
+// louder signal than any laptop or webcam mic.
+// ponytail: name list, add brands as testers report them.
+const INTERFACE = /focusrite|scarlett|behringer|\bumc\d|u-phoria|presonus|audiobox|audient|\bevo\s?\d|motu|m-audio|steinberg|universal audio|\bvolt\b|irig|line ?6|helix|\bboss\b|katana|rocksmith|guitar|instrument|usb audio codec|audio interface/i;
+
+/**
+ * The audio interface to prefer over the default input, if one is plugged in.
+ * `undefined` when there's none, or when it already is the default (Chrome's
+ * "default" entry carries the device's name).
+ */
+export function preferredInput(devices: Pick<MediaDeviceInfo, "kind" | "deviceId" | "label" | "groupId">[], currentGroupId?: string) {
+  const pick = devices.find((d) => d.kind === "audioinput" && d.deviceId !== "communications" && INTERFACE.test(d.label));
+  if (!pick || pick.deviceId === "default" || (currentGroupId && pick.groupId === currentGroupId)) return undefined;
+  return pick.deviceId;
+}
+
+function rawInput(deviceId?: string) {
   // Browsers apply speech-tuned DSP (echo cancellation, noise suppression,
   // auto gain) by default — actively harmful for instrument analysis: noise
   // suppression treats a held note or chord as background and fades it out.
   // Ask for the raw signal.
-  const stream = await navigator.mediaDevices.getUserMedia({
+  return navigator.mediaDevices.getUserMedia({
     audio: {
       echoCancellation: false,
       noiseSuppression: false,
@@ -34,6 +48,32 @@ export async function openMic(fftSize: number, deviceId?: string): Promise<MicIn
       ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
     },
   });
+}
+
+/**
+ * `deviceId`: a specific input. Without one, an audio interface if one is
+ * plugged in (lib: preferredInput), the browser's default otherwise — so the
+ * Focusrite works without making it the system default.
+ */
+export async function openMic(fftSize: number, deviceId?: string): Promise<MicInput> {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new DOMException("No microphone API in this browser", "NotFoundError");
+  }
+  let stream = await rawInput(deviceId);
+  if (!deviceId) {
+    // Input names only show once permission is granted, which it just was.
+    const devices = (await navigator.mediaDevices.enumerateDevices?.()) ?? [];
+    const better = preferredInput(devices, stream.getAudioTracks()[0]?.getSettings().groupId);
+    if (better) {
+      try {
+        const external = await rawInput(better);
+        stream.getTracks().forEach((track) => track.stop());
+        stream = external;
+      } catch {
+        // busy or just unplugged: stay on the default
+      }
+    }
+  }
   const audioCtx = new AudioContext();
   const analyser = audioCtx.createAnalyser();
   analyser.fftSize = fftSize;
@@ -43,6 +83,7 @@ export async function openMic(fftSize: number, deviceId?: string): Promise<MicIn
     analyser,
     audioCtx,
     source,
+    deviceId: stream.getAudioTracks()[0]?.getSettings().deviceId ?? "",
     stop() {
       stream.getTracks().forEach((track) => track.stop());
       void audioCtx.close();
@@ -67,7 +108,7 @@ export function micErrorFor(err: unknown): MicError {
 }
 
 /** strum: `delay` seconds from now, to line up with what the room hears. */
-export type DemoInput = Omit<MicInput, "source"> & { strum: (chord: Chord, delay?: number) => void };
+export type DemoInput = Omit<MicInput, "source" | "deviceId"> & { strum: (chord: Chord, delay?: number) => void };
 
 /**
  * Stand-in for openMic() behind /acordes?demo: no mic, a synthesized strum
