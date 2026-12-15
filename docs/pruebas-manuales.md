@@ -322,6 +322,13 @@ poca luz y una lámpara blanca.
 - **Probado:** afinador con guitarra real (afinar la guitarra completa) y una progresión en "Tocar" con el micrófono del teléfono.
 - **Resultado:** ambos funcionan sin dificultad. No se midió el porcentaje con el protocolo de 28 acordes × 3 rasgueos.
 
+### 2026-12-14 — Señal directa (Focusrite), segunda medición, 28 acordes × 3 rasgueos (producción)
+- **Probado:** el mismo protocolo que la medición con la webcam (tarjeta "Último rasgueo" de la revisión con cámara, cámara apagada, lectura por rasgueo 450 ms después), con la guitarra conectada a una sola entrada de la Focusrite. La pastilla se cambió entre mástil y puente varias veces durante la sesión (no se mantuvo fija).
+- **Resultado:** 80 de 84 rasgueos (95 %, meta ≥ 85 % cumplida), contando el primer intento de cada acorde; 26 de 28 acordes en al menos 2 de 3 (27 con la repetición de C7). Si se cuenta la repetición de C7 tras afinar, 82 de 84 (98 %).
+- **Fallos:** G7 1/3 (tomado como G; pasa con un rasgueo firme por todas las cuerdas, y con la pastilla del puente el resultado mejoró). C7 1/3 en el primer intento con la guitarra levemente desafinada; tras ajustarla con el afinador de PlainChord pasó 3/3.
+- **Observado:** Am, A7, Am7, D7 y Dm7, que fallaban con el micrófono de la webcam, pasaron 3/3. Un F mal digitado igual se reconoció como F.
+- **Diferencia con la señal directa de octubre (83 %, 14/10):** cambió el método de lectura (por rasgueo, 450 ms después), así que la mejora no se atribuye solo a la señal.
+
 ## Navegación con teclado (KPI-05)
 
 ### 2026-11-18 — 13 tareas solo con teclado, Firefox de escritorio
