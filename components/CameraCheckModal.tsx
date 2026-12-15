@@ -70,6 +70,13 @@ export default function CameraCheckModal({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [chordName, setChordName] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Neck options: off by default while they're tried on more cameras.
+  const [anchorNeck, setAnchorNeck] = useState(false);
+  const [followFrets, setFollowFrets] = useState(false);
+  const neckOptions = useRef({ anchor: false, frets: false });
+  useEffect(() => {
+    neckOptions.current = { anchor: anchorNeck, frets: followFrets };
+  });
   // The chosen chord, or the first one again if the progression changed under it.
   const chord = chords.find((c) => c.name === chordName) ?? chords[0];
   const chordRef = useRef(chord);
@@ -81,6 +88,7 @@ export default function CameraCheckModal({
   // diagram has that finger, amber where it doesn't, accent when unused/unseen.
   const { videoRef, canvasRef, ...cam } = useFingerCamera({
     target: () => chordRef.current,
+    experiments: () => ({ wide: false, rescue: false, ...neckOptions.current }),
     fingerColor: (finger, reading, locked) => {
       const current = chordRef.current;
       if (locked) return cssColor("--difficulty-facil", "#2a7345");
@@ -433,6 +441,14 @@ export default function CameraCheckModal({
                     className="accent-accent"
                   />
                   {t("camera.mirror")}
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={anchorNeck} onChange={(e) => setAnchorNeck(e.target.checked)} className="accent-accent" />
+                  {t("camera.anchorNeck")}
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={followFrets} onChange={(e) => setFollowFrets(e.target.checked)} className="accent-accent" />
+                  {t("camera.followFrets")}
                 </label>
                 {cam.calibrated && (
                   <button

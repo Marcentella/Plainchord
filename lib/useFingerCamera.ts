@@ -51,7 +51,7 @@ import { COVERED_BELOW, targetSimilarity, type NeckSnapshot } from "./neckCover"
 import type { Chord } from "./chords";
 import { micErrorFor } from "./micInput";
 import { cssColor, drawClicks, drawFingertip, drawGrid, drawNeckPoints, drawSkeleton, drawTargets, targetPoint } from "./fingerCameraDraw";
-import { detectFretWires, followWires } from "./fretDetection";
+import { detectFretWires, followWires, profileBox } from "./fretDetection";
 import { TipOffsets } from "./fingerRefiner";
 import { Spread } from "./spread";
 import { createFingerRefiner, type FingerRefiner } from "./fingerRefinerModel";
@@ -117,7 +117,8 @@ export type FingerCameraOptions = {
   /** The chord being checked, read every frame. With one, fingers that read
    *  right lock in place (lib/chordFingerCheck.ts's FingerLock). */
   target?: () => Chord | undefined;
-  /** /dev/camera's lock experiments (lib/chordFingerCheck.ts's LockMode), read every frame: a wider lock area, and the covered-spot rescue. */
+  /** Read every frame. /dev/camera's lock experiments (lib/chordFingerCheck.ts's LockMode): a wider lock area, and the covered-spot rescue;
+   *  and the check's neck options: anchoring the grid to the board's edges, following the fret wires. */
   experiments?: () => { wide: boolean; rescue: boolean; anchor?: boolean; frets?: boolean };
   /** /dev/camera: measure how far each finger's reading wanders at each stage (see JitterRow). */
   diagnose?: boolean;
@@ -394,18 +395,26 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         for (let i = 0, j = 0; i < data.length; i++, j += 4) data[i] = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2];
         return { data, width: tw, height: th };
       };
-      // Full-resolution copy for fret measuring: a one-off per calibration, so
-      // the camera's own pixels, not the 480 px tracking copy.
+      // Full-resolution copy for fret measuring and following: the camera's own
+      // pixels, not the 480 px tracking copy. With a box, only that part is
+      // copied (the rest of the buffer is stale): following reads just the neck,
+      // and a full-frame readback every frame cost slow laptops several fps.
       const fullGrabber = document.createElement("canvas");
       const fullCtx = fullGrabber.getContext("2d", { willReadFrequently: true })!;
-      const grabFull = (): Gray => {
-        fullGrabber.width = video.videoWidth;
-        fullGrabber.height = video.videoHeight;
-        fullCtx.drawImage(video, 0, 0);
-        const rgba = fullCtx.getImageData(0, 0, video.videoWidth, video.videoHeight).data;
-        const data = new Float32Array(video.videoWidth * video.videoHeight);
-        for (let i = 0, j = 0; i < data.length; i++, j += 4) data[i] = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2];
-        return { data, width: video.videoWidth, height: video.videoHeight };
+      let fullData = new Float32Array(0);
+      const grabFull = (box?: { x: number; y: number; w: number; h: number }): Gray => {
+        const W = video.videoWidth;
+        const H = video.videoHeight;
+        if (fullGrabber.width !== W) fullGrabber.width = W;
+        if (fullGrabber.height !== H) fullGrabber.height = H;
+        if (fullData.length !== W * H) fullData = new Float32Array(W * H);
+        const { x, y, w, h } = box ?? { x: 0, y: 0, w: W, h: H };
+        fullCtx.drawImage(video, x, y, w, h, x, y, w, h);
+        const rgba = fullCtx.getImageData(x, y, w, h).data;
+        for (let r = 0, j = 0; r < h; r++) {
+          for (let c = 0, i = (y + r) * W + x; c < w; c++, i++, j += 4) fullData[i] = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2];
+        }
+        return { data: fullData, width: W, height: H };
       };
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let settle: { from: number[]; to: number[]; start: number } | null = null;
@@ -526,11 +535,12 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
               neckStatus = "lost";
             }
           }
-          // Fret following (experiment): neck following moves the grid as a whole and can't
+          // Fret following (an option): neck following moves the grid as a whole and can't
           // foreshorten it, so a guitar coming nearer or turning slides the far frets off.
           const moved = calRef.current;
-          if (moved?.wires && referenceWires && measureRef.current === null && experiments?.().frets) {
-            const found = followWires(grabFull(), moved, referenceWires, moved.wires);
+          const box = moved && profileBox(moved, video.videoWidth, video.videoHeight);
+          if (moved?.wires && box && referenceWires && measureRef.current === null && experiments?.().frets) {
+            const found = followWires(grabFull(box), moved, referenceWires, moved.wires);
             if (found) {
               calRef.current = { ...moved, wires: moved.wires.map((wire, n) => wire + FOLLOW_GAIN * (found[n] - wire)) };
               wiresFollowed = true;

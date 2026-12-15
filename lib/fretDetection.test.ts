@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectFretWires, followWires, type FretWires } from "./fretDetection.ts";
+import { detectFretWires, followWires, profileBox, type FretWires } from "./fretDetection.ts";
 import {
   applyHomography,
   calibrate,
@@ -221,4 +221,14 @@ test("followWires: a grid stretched wrong along the neck gets its wires back", (
 test("followWires: wires under the hand move with the ones that show", () => {
   const { moved, after } = followed({ ...ROSEWOOD, hand: [0.03, wireU(4) + 0.004] });
   for (let n = 1; n <= 12; n++) assert.ok(Math.abs(realFret(moved, after[n]) - n) < 0.25, `wire ${n} off by ${(realFret(moved, after[n]) - n).toFixed(2)}`);
+});
+
+test("profileBox: a frame blanked outside the box reads the same wires", () => {
+  const c = cal();
+  const frame = render(ROSEWOOD);
+  const box = profileBox(c, W, H)!;
+  assert.ok(box.w * box.h < W * H * 0.6, `box ${box.w}x${box.h} barely smaller than the frame`);
+  const cropped = new Float32Array(W * H);
+  for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++) cropped[y * W + x] = frame.data[y * W + x];
+  assert.deepEqual(detectFretWires({ data: cropped, width: W, height: H }, c), detectFretWires(frame, c));
 });

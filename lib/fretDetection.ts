@@ -94,6 +94,21 @@ function median(values: number[]): number {
 }
 
 /** The thin-line response along the neck, one value per sample, rows combined by median. */
+/**
+ * The pixel box (on a `width`×`height` frame) ridgeProfile reads for `cal`:
+ * all a frame copy needs for following, a fraction of a full-frame readback.
+ * null when it's off the frame.
+ */
+export function profileBox(cal: Calibration, width: number, height: number): { x: number; y: number; w: number; h: number } | null {
+  // The neck-plane rectangle's corners: its image is a convex quad, so they bound it.
+  const pts = [U_FROM, U_TO].flatMap((u) => [V_FROM, V_TO].map((v) => imageAt(cal, u, v)));
+  const x = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.x)) * width) - 2);
+  const y = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.y)) * height) - 2);
+  const w = Math.min(width, Math.ceil(Math.max(...pts.map((p) => p.x)) * width) + 2) - x;
+  const h = Math.min(height, Math.ceil(Math.max(...pts.map((p) => p.y)) * height) + 2) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
 export function ridgeProfile(gray: Gray, cal: Calibration): { u: number[]; bright: number[] } {
   const px = (u: number, v: number) => {
     const q = imageAt(cal, u, v);
