@@ -305,6 +305,10 @@ poca luz y una lámpara blanca.
 
 ---
 
+### 2026-12-14 — Micrófono en la revisión con cámara, uso real (producción)
+- **Observado (usuario, sin medición formal):** el veredicto por rasgueo dentro del modal de cámara funciona bien en el uso diario; en sus palabras, "da un poco de miedo" lo preciso que es.
+- **Pendiente:** registrar algún error a propósito con la misma configuración, para dejar evidencia de qué detecta además de la impresión.
+
 ## Detección de acordes con micrófono común (KPI-03, PE-10)
 
 ### 2026-11-18 — Micrófono de la cámara web, 28 acordes × 3 rasgueos (producción)
