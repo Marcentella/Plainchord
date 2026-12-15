@@ -91,6 +91,8 @@ const REFINER_MODEL = "/models/fingertip-refiner-v1.onnx";
 const RTM_MODEL = "/models/rtmpose-m-hand-fp16-v1.onnx";
 const REFINER_RTM_MODEL = "/models/fingertip-refiner-rtm-v1.onnx";
 const REFINER_RUNTIME = "/onnxruntime/1.31.1/";
+/** A hand that isn't read is drawn only once it's been seen this long without a break. */
+const OTHER_HAND_MS = 250;
 /** Fretting hand gone this long: forget its filtered positions instead of gliding from stale ones. */
 const LOST_HAND_MS = 300;
 // Share of the way a drawn dot moves toward its goal each frame (~0.3 s at 10-15 fps).
@@ -432,6 +434,10 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       // drawn, never read, but unsmoothed they jitter in plain view (live test,
       // 2026-11-25): they get their own filters. Two, as numHands is 2.
       const otherFilters = [filterBank(), filterBank()];
+      // Since when each of those has been seen without a break: one is drawn only
+      // after OTHER_HAND_MS. A false detection on the background blinks on and off
+      // several times a second in one spot (live test, 2026-12-14); a real hand stays.
+      const otherSince: (number | null)[] = [null, null];
       // Holds the read hand through a teleport, before the smoothing (lib/jumpGate.ts).
       const jumpGate = new JumpGate<TrackedHand["landmarks"][number]>();
       const smooth = (hand: TrackedHand, bank = filters): TrackedHand => ({
@@ -632,12 +638,17 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         const smoothed = read ? smooth(read) : null;
         const others = frame.hands.filter((hand) => hand !== main);
         otherFilters.forEach((bank, k) => {
-          if (others[k]) drawSkeleton(ctx, smooth(others[k], bank), tracker.connections, w, h, scale, cal !== null);
-          else
+          if (others[k]) {
+            otherSince[k] ??= now;
+            const hand = smooth(others[k], bank);
+            if (now - otherSince[k]! >= OTHER_HAND_MS) drawSkeleton(ctx, hand, tracker.connections, w, h, scale, cal !== null);
+          } else {
+            otherSince[k] = null;
             bank.forEach((f) => {
               f.x.reset();
               f.y.reset();
             });
+          }
         });
         if (smoothed) {
           lastSeen = now;
