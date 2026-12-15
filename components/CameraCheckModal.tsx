@@ -442,37 +442,44 @@ export default function CameraCheckModal({
                   />
                   {t("camera.mirror")}
                 </label>
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={anchorNeck} onChange={(e) => setAnchorNeck(e.target.checked)} className="accent-accent" />
-                  {t("camera.anchorNeck")}
-                </label>
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={followFrets} onChange={(e) => setFollowFrets(e.target.checked)} className="accent-accent" />
-                  {t("camera.followFrets")}
-                </label>
-                {cam.calibrated && (
-                  <button
-                    onClick={cam.measureFrets}
-                    disabled={cam.fretState.state === "waiting"}
-                    className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50"
-                  >
-                    <RulerIcon size={18} aria-hidden /> {t("camera.measureFrets")}
-                  </button>
-                )}
               </div>
               {cam.precision === "high" && cam.highStatus !== "ready" && (
                 <p className={cam.highStatus === "failed" ? "text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]" : "text-muted"} role="status">
                   {t(cam.highStatus === "failed" ? "camera.precisionFailed" : "camera.precisionLoading")}
                 </p>
               )}
-              {cam.calibrated && cam.fretState.state !== "none" && (
-                <p className="text-muted" role="status">
-                  {cam.fretState.state === "waiting"
-                    ? t("camera.fretsWaiting")
-                    : cam.fretState.state === "measured"
-                      ? t("camera.fretsMeasured", { found: String(cam.fretState.found), total: String(cam.fretState.total) })
-                      : t("camera.fretsModel")}
-                </p>
+              {/* The neck's own settings, only once there's a neck: measuring, and how the grid follows it. */}
+              {cam.calibrated && (
+                <div className="flex flex-col gap-3 border-t border-line pt-3">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <button
+                      onClick={cam.measureFrets}
+                      disabled={cam.fretState.state === "waiting"}
+                      className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-50"
+                    >
+                      <RulerIcon size={18} aria-hidden /> {t("camera.measureFrets")}
+                    </button>
+                    {cam.fretState.state !== "none" && (
+                      <p className="min-w-0 text-muted" role="status">
+                        {cam.fretState.state === "waiting"
+                          ? t("camera.fretsWaiting")
+                          : cam.fretState.state === "measured"
+                            ? t("camera.fretsMeasured", { found: String(cam.fretState.found), total: String(cam.fretState.total) })
+                            : t("camera.fretsModel")}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={anchorNeck} onChange={(e) => setAnchorNeck(e.target.checked)} className="accent-accent" />
+                      {t("camera.anchorNeck")}
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={followFrets} onChange={(e) => setFollowFrets(e.target.checked)} className="accent-accent" />
+                      {t("camera.followFrets")}
+                    </label>
+                  </div>
+                </div>
               )}
               </>
               )}
