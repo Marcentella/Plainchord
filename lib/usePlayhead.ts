@@ -343,5 +343,7 @@ export function usePlayhead(
     audioProgress: audio.progress,
     muted: audio.muted,
     setMuted: audio.setMuted,
+    volume: audio.volume,
+    setVolume: audio.setVolume,
   };
 }

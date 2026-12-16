@@ -68,6 +68,7 @@
   "tab.stop": "Detener",
   "tab.mute": "Silenciar",
   "tab.unmute": "Activar sonido",
+  "tab.volume": "Volumen",
   "tab.audioLoading": "Cargando sonido… {percent}%",
   "tab.audioUnavailable": "No se pudo cargar el sonido. La guía visual sigue funcionando sin audio.",
   "tab.bpmLabel": "BPM",

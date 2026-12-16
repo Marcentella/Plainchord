@@ -380,7 +380,7 @@ export default function Tablatura() {
   const subtitle = state.kind === "ok" ? tabSubtitle(state.tab) : null;
   const showTabArea = state.kind === "ok" || isImporting;
   const effectiveBpm = state.kind === "ok" ? (bpmOverride ?? state.tab.tempo ?? null) : null;
-  const { isPlaying, isLoading, countdown, play, pause, stop, seek, currentLocation, audioStatus, audioProgress, muted, setMuted } = usePlayhead(
+  const { isPlaying, isLoading, countdown, play, pause, stop, seek, currentLocation, audioStatus, audioProgress, muted, setMuted, volume, setVolume } = usePlayhead(
     state.kind === "ok" ? state.tab : null,
     effectiveBpm,
     tabRendererRef,
@@ -675,15 +675,29 @@ export default function Tablatura() {
               >
                 <StopIcon size={18} aria-hidden />
               </button>
-              <button
-                type="button"
-                onClick={() => setMuted(!muted)}
-                aria-label={t(muted ? "tab.unmute" : "tab.mute")}
-                aria-pressed={muted}
-                className="rounded-full border border-line p-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
-              >
-                {muted ? <SpeakerXIcon size={18} aria-hidden /> : <SpeakerHighIcon size={18} aria-hidden />}
-              </button>
+              {/* Hovering (or tabbing into) the speaker slides the volume out beside it. */}
+              <div className="group flex items-center">
+                <button
+                  type="button"
+                  onClick={() => setMuted(!muted)}
+                  aria-label={t(muted ? "tab.unmute" : "tab.mute")}
+                  aria-pressed={muted}
+                  className="rounded-full border border-line p-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
+                >
+                  {muted || volume === 0 ? <SpeakerXIcon size={18} aria-hidden /> : <SpeakerHighIcon size={18} aria-hidden />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={muted ? 0 : volume}
+                  onChange={(e) => setVolume(Number(e.target.value))}
+                  aria-label={t("tab.volume")}
+                  className="w-0 opacity-0 touch-manipulation transition-[width,opacity,margin] duration-[160ms] ease-out group-hover:ml-2 group-hover:w-20 group-hover:opacity-100 group-focus-within:ml-2 group-focus-within:w-20 group-focus-within:opacity-100"
+                  style={{ accentColor: "var(--accent)" }}
+                />
+              </div>
               <label className="flex items-center gap-1.5 text-muted">
                 {t("tab.bpmLabel")}
                 <input

@@ -33,6 +33,22 @@ function subscribeMuted(listener: () => void) {
   return () => mutedListeners.delete(listener);
 }
 
+// The volume slider's level (0-1), persisted and notified the same way as mute.
+const LEVEL_KEY = "volume";
+let levelInMemory = 1;
+function readLevel(): number {
+  try {
+    const stored = Number(localStorage.getItem(LEVEL_KEY) ?? NaN);
+    return stored >= 0 && stored <= 1 ? stored : levelInMemory;
+  } catch {
+    return levelInMemory;
+  }
+}
+/** Squared so the slider feels even to the ear (loudness isn't linear in gain). */
+function outputGain(): number {
+  return readMuted() ? 0 : VOLUME * readLevel() ** 2;
+}
+
 export type AudioStatus = "idle" | "loading" | "ready" | "error";
 
 /** One hook instance: its clock, and what to do when the synth reports to it. */
@@ -146,7 +162,7 @@ function createEngine(): Engine | null {
         outputChannelCount: [2],
         processorOptions: { bufferTimeInMilliseconds: BUFFER_TIME_MS },
       });
-      const gain = new GainNode(ctx, { gain: readMuted() ? 0 : VOLUME });
+      const gain = new GainNode(ctx, { gain: outputGain() });
       // After the master gain, so the chain's saturation sees peaks that
       // are already under 1 (the raw synth peaks around 1.5).
       const tone = createToneChain(ctx);
@@ -234,6 +250,7 @@ export function useAudioPlayback(onFinished: () => void) {
   const status = useSyncExternalStore(subscribeEngine, () => engine?.status ?? "idle", () => "idle" as AudioStatus);
   const progress = useSyncExternalStore(subscribeEngine, () => engine?.progress ?? 0, () => 0);
   const muted = useSyncExternalStore(subscribeMuted, readMuted, () => false);
+  const volume = useSyncExternalStore(subscribeMuted, readLevel, () => 1);
 
   // Last reported position and when it arrived; `at` is null until the first
   // report after play(), so the clock doesn't run ahead of audio that hasn't
@@ -366,11 +383,25 @@ export function useAudioPlayback(onFinished: () => void) {
   }
 
   function setMuted(next: boolean) {
-    void engine?.pipeline.then((p) => p && (p.gain.gain.value = next ? 0 : VOLUME));
     mutedInMemory = next;
     try {
       localStorage.setItem(MUTED_KEY, next ? "1" : "0");
     } catch {}
+    applyGain();
+  }
+
+  /** Slider level 0-1; moving it also unmutes, like any player's volume slider. */
+  function setVolume(next: number) {
+    levelInMemory = next;
+    try {
+      localStorage.setItem(LEVEL_KEY, String(next));
+    } catch {}
+    if (readMuted()) setMuted(false);
+    else applyGain();
+  }
+
+  function applyGain() {
+    void engine?.pipeline.then((p) => p && (p.gain.gain.value = outputGain()));
     for (const listener of mutedListeners) listener();
   }
 
@@ -380,5 +411,5 @@ export function useAudioPlayback(onFinished: () => void) {
     if (isOwner()) void engine?.pipeline.then((p) => p?.tone.apply(settings));
   }
 
-  return { status, progress, muted, setMuted, ensureReady, play, pause, stop, seek, setLoop, getContext, getElapsedSeconds, getStartLatency, isClockRunning, setTone };
+  return { status, progress, muted, setMuted, volume, setVolume, ensureReady, play, pause, stop, seek, setLoop, getContext, getElapsedSeconds, getStartLatency, isClockRunning, setTone };
 }

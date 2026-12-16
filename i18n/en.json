@@ -68,6 +68,7 @@
   "tab.stop": "Stop",
   "tab.mute": "Mute",
   "tab.unmute": "Unmute",
+  "tab.volume": "Volume",
   "tab.audioLoading": "Loading sound… {percent}%",
   "tab.audioUnavailable": "The sound couldn't be loaded. The visual guide still works without audio.",
   "tab.bpmLabel": "BPM",
