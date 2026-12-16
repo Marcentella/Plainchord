@@ -366,6 +366,11 @@ poca luz y una lámpara blanca.
 - **Resultado:** la aguja se mantiene quieta hasta que la cuerda deja de sonar; el usuario lo da por bueno.
 - **Observado:** durante un rato no marcó nada; el cable del micrófono estaba mal enchufado y metía ruido. Al ajustarlo funcionó. Con ruido, el afinador no arranca una nota en vez de mostrar una falsa.
 
+### 2026-12-15 — Preferir la interfaz de audio (producción, laptop, Focusrite Scarlett)
+- **Cambio (642af1e):** sin una entrada elegida, la app abre la predeterminada y cambia a una interfaz de audio si hay una conectada (por nombre: Focusrite, Behringer UMC, PreSonus, iRig…). Ya no hace falta dejar la Focusrite como predeterminada de Windows.
+- **Resultado:** funciona; con la predeterminada en el micrófono de la laptop, la app toma la Scarlett.
+- **Observado:** al cambiar a «predeterminada», la app volvió a la Scarlett. Para la demo es lo que conviene; para otros usuarios queda por decidir si una elección explícita de la predeterminada debería respetarse. No se cambia hasta después de la defensa.
+
 ## Pruebas pendientes
 - Micrófono por rasgueo con un teléfono (la Focusrite y la webcam ya se probaron).
 - Con el refinador en vivo: D de frente, fluidez del video y demora al cambiar de acorde.
