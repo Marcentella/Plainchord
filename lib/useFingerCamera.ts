@@ -46,7 +46,7 @@ import {
 import { FINGERTIP_FILTER, OneEuroFilter, type OneEuroSettings } from "./oneEuroFilter";
 import { JumpGate } from "./jumpGate";
 import { NeckTracker, type Gray } from "./neckTracking";
-import { FingerLock, ReadingStabilizer, expectedFingers, matchFingering, type FingerPosition, type FingerReading, type LockVia } from "./chordFingerCheck";
+import { FingerLock, ReadingStabilizer, expectedFingers, matchFingering, chordConfidence, type FingerPosition, type FingerReading, type LockVia } from "./chordFingerCheck";
 import { COVERED_BELOW, targetSimilarity, type NeckSnapshot } from "./neckCover";
 import type { Chord } from "./chords";
 import { micErrorFor } from "./micInput";
@@ -82,6 +82,8 @@ export type FretState = { state: "none" | "waiting" | "measured" | "model"; foun
 const FINGERTIPS = [8, 12, 16, 20];
 const FINGER_DIPS = [7, 11, 15, 19];
 const STATE_EVERY_MS = 200;
+/** Per frame, how far the shape bar moves toward the latest score: it fills over about half a second instead of twitching. */
+const SHAPE_EASE = 0.12;
 /** Light check: a few times a second is plenty for light that changes slowly. */
 const LIGHT_EVERY_MS = 250;
 // Fingertip refiner (lib/fingerRefiner.ts): versioned paths, like the hand model's.
@@ -105,6 +107,11 @@ const GLIDE = 0.3;
 const TRACK_WIDTH = 480;
 /** Measuring waits this long for the hand to leave the neck, then measures anyway (the median copes with a partial cover). */
 const MEASURE_WAIT_MS = 3000;
+/** Seconds between "Congelar" and the photo the corners are marked on: time to get into position with the guitar. */
+const CAL_COUNTDOWN_S = 3;
+/** After a calibration on a photo, the live picture returns at once but the neck is only looked for after this
+ *  long, grid hidden meanwhile: time to get back into position, so the search doesn't catch the guitar mid-move. */
+const NECK_HOLD_MS = 1600;
 /** The grid's glide from predicted to measured wires: a one-off state change, so short and ease-out. */
 const SETTLE_MS = 180;
 /** Share of the way to each frame's fitted wires the grid moves (fret following): a frame's fit is a little noisy. */
@@ -170,6 +177,13 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
   const [calibrated, setCalibrated] = useState(false);
   const [calFret, setCalFret] = useState<CalibrationFret>(12);
   const [calError, setCalError] = useState<CalibrationError | null>(null);
+  /** Seconds left before the calibration photo, or null. */
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The calibration is being marked on a photo (setFrozen): the loop lets
+  // the live picture back once the neck tracker and the frets have it.
+  const calPhotoRef = useRef(false);
+  const neckHoldRef = useRef(0); // performance.now() until which the neck isn't looked for (NECK_HOLD_MS)
   const [readings, setReadings] = useState<FingerReading[]>([null, null, null, null]);
   const [stableReadings, setStableReadings] = useState<FingerReading[]>([null, null, null, null]);
   // Continuous fingertip positions from the latest frame (not React state:
@@ -188,6 +202,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
   const [coverScores, setCoverScores] = useState<(number | null)[] | null>(null);
   const [jitter, setJitter] = useState<JitterRow[] | null>(null);
   const [lockVia, setLockVia] = useState<(LockVia | null)[]>([null, null, null, null]);
+  const [shape, setShape] = useState<number | null>(null);
 
   const trackerRef = useRef<HandTracker | null>(null);
   const refinerRef = useRef<FingerRefiner | null>(null);
@@ -293,6 +308,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
   }
 
   function stop() {
+    cancelCountdown();
+    calPhotoRef.current = false;
     setFrozen(false);
     tokenRef.current++;
     stopRef.current();
@@ -306,6 +323,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
   // Unmount: camera off and the model's WASM/GPU memory freed.
   useEffect(
     () => () => {
+      if (countdownRef.current) clearInterval(countdownRef.current);
       unfreezeRef.current?.();
       tokenRef.current++;
       stopRef.current();
@@ -478,6 +496,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
       let emptyNeck: NeckSnapshot | null = null;
       let scores: (number | null)[] | null = null;
       let viaState: (LockVia | null)[] = [null, null, null, null];
+      let shapeShown: number | null = null;
       let frames = 0;
       let inferenceTotal = 0;
       let frameTotal = 0;
@@ -514,7 +533,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         // Neck following: move the calibration with the guitar before
         // anything is read off it this frame.
         const current = calRef.current;
-        if (followRef.current && current) {
+        const holding = performance.now() < neckHoldRef.current;
+        if (followRef.current && current && !(holding && neckRef.current && !startNeckRef.current)) {
           const started = performance.now();
           const gray = (frameGray = grab());
           const toPx = (p: Vec2) => ({ x: p.x * gray.width, y: p.y * gray.height });
@@ -598,7 +618,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         // off the neck (or after MEASURE_WAIT_MS regardless).
         if (cal && measureRef.current !== null) {
           const handOnNeck = frame.hands.some((hand) => neckPoints(hand, cal, pullbackRef.current).onNeckCount > 0);
-          if (!handOnNeck || now - measureRef.current > MEASURE_WAIT_MS) {
+          // On the calibration photo waiting changes nothing: measure it as it is.
+          if (!handOnNeck || calPhotoRef.current || now - measureRef.current > MEASURE_WAIT_MS) {
             measureRef.current = null;
             const measured = detectFretWires(grabFull(), cal);
             referenceWires = measured?.wires ?? null;
@@ -620,6 +641,22 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
             setFretState((s) => (s.state === "waiting" ? s : { state: "waiting", found: 0, total: LAST_READ_FRET }));
           }
         }
+        // The photo has done its job: the tracker learned the neck on it and the
+        // frets were measured on it. Live again: the guitar is wherever the
+        // player is now, which the tracker's whole-frame search expects.
+        if (
+          calPhotoRef.current &&
+          calRef.current &&
+          (neckRef.current || !followRef.current) &&
+          measureRef.current === null
+        ) {
+          calPhotoRef.current = false;
+          neckHoldRef.current = performance.now() + NECK_HOLD_MS;
+          neckRef.current?.expectJump();
+          unfreezeRef.current?.();
+          unfreezeRef.current = null;
+          setFrozenState(false);
+        }
         const gridCal = calRef.current;
         if (gridCal) {
           let shownWires = gridCal.wires;
@@ -629,11 +666,16 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
             shownWires = settle.to.map((to, n) => settle!.from[n] + (to - settle!.from[n]) * k);
             if (t >= 1) settle = null;
           }
-          drawGrid(ctx, gridCal, w, h, scale, shownWires);
+          // Not on the guitar right now (getting back into position, or lost): shown where
+          // it was, faded, so the player sees where it's expected.
+          drawGrid(ctx, gridCal, w, h, scale, shownWires, holding || neckStatus === "lost" ? 0.7 : 1);
         }
         // Before calibration there's no neck to pick the fretting hand by:
         // the first hand found is the one smoothed and drawn in full.
         const main = cal ? fretting : (frame.hands[0] ?? null);
+        // Marking the corners on the calibration photo: the hand frozen in it
+        // only gets in the way of the clicks, so it isn't drawn.
+        const onPhoto = calPhotoRef.current;
         const read = main ? { ...main, landmarks: jumpGate.gate(main.landmarks, canvas.width, canvas.height) } : null;
         const smoothed = read ? smooth(read) : null;
         const others = frame.hands.filter((hand) => hand !== main);
@@ -641,7 +683,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           if (others[k]) {
             otherSince[k] ??= now;
             const hand = smooth(others[k], bank);
-            if (now - otherSince[k]! >= OTHER_HAND_MS) drawSkeleton(ctx, hand, tracker.connections, w, h, scale, cal !== null);
+            if (now - otherSince[k]! >= OTHER_HAND_MS && !onPhoto) drawSkeleton(ctx, hand, tracker.connections, w, h, scale, cal !== null);
           } else {
             otherSince[k] = null;
             bank.forEach((f) => {
@@ -652,7 +694,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         });
         if (smoothed) {
           lastSeen = now;
-          drawSkeleton(ctx, smoothed, tracker.connections, w, h, scale, false);
+          if (!onPhoto) drawSkeleton(ctx, smoothed, tracker.connections, w, h, scale, false);
         }
 
         const tips: Vec2[] = [];
@@ -754,8 +796,10 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
         }
         lockedState = lockedNow;
         // Where the chord's fingers go, under the fingertips so a finger on its target covers it.
-        if (cal && chord) drawTargets(ctx, cal, expectedFingers(chord), lockedNow, w, h, scale);
-        if (cal && smoothed) {
+        const shapeNow = chord ? chordConfidence(chord, shown, positions) : null;
+        shapeShown = shapeNow === null ? null : shapeShown === null || reducedMotion ? shapeNow : shapeShown + (shapeNow - shapeShown) * SHAPE_EASE;
+        if (cal && chord && !onPhoto) drawTargets(ctx, cal, expectedFingers(chord), lockedNow, w, h, scale);
+        if (cal && smoothed && !onPhoto) {
           const accent = cssColor("--accent", "#b8492a");
           const targets = chord ? expectedFingers(chord) : null;
           tips.forEach((tip, i) => {
@@ -802,6 +846,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
           setReadings([...previous]);
           setStableReadings([...shown]);
           setLocked([...lockedState]);
+          setShape(shapeShown);
           setNeckState({ state: neckStatus, points: neckRef.current?.featureCount ?? 0, ms: neckMs });
           setLightNumbers(lightLatest);
           if (diagnose) {
@@ -840,7 +885,17 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     }
   }
 
+  function cancelCountdown() {
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    countdownRef.current = null;
+    setCountdown(null);
+  }
+
   function startCalibration() {
+    cancelCountdown();
+    neckHoldRef.current = 0;
+    calPhotoRef.current = false;
+    setFrozen(false);
     calRef.current = null;
     neckRef.current = null;
     clicksRef.current = [];
@@ -850,9 +905,33 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     setCalibrating(true);
   }
 
+  /**
+   * Optional, while calibrating the live camera: a CAL_COUNTDOWN_S countdown
+   * to get into position, then the picture freezes and the four corners are
+   * marked on that photo, at any pace, from any distance (the guitar can move
+   * meanwhile). Corners clicked before are dropped: they were on another picture.
+   */
+  function freezeForCalibration() {
+    if (!calibrating || countdownRef.current || calPhotoRef.current) return;
+    clicksRef.current = [];
+    setClicks([]);
+    let left = CAL_COUNTDOWN_S;
+    setCountdown(left);
+    countdownRef.current = setInterval(() => {
+      left--;
+      if (left > 0) {
+        setCountdown(left);
+        return;
+      }
+      cancelCountdown();
+      setFrozen(true);
+      calPhotoRef.current = true;
+    }, 1000);
+  }
+
   /** onClick for the element wrapping the <video>. */
   function handleVideoClick(e: React.MouseEvent<HTMLElement>) {
-    if (!calibrating) return;
+    if (!calibrating || countdownRef.current) return; // mid-countdown: the photo isn't taken yet
     const rect = videoRef.current!.getBoundingClientRect();
     const shownX = (e.clientX - rect.left) / rect.width;
     // Clicks land on the mirrored picture; the math works on the camera's own frame.
@@ -869,6 +948,8 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     const result = calibrate(next, calFret);
     if (!isCalibration(result)) {
       setCalError(result);
+      calPhotoRef.current = false;
+      setFrozen(false);
       return;
     }
     calRef.current = result;
@@ -923,7 +1004,10 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     calFret,
     setCalFret,
     calError,
+    /** Seconds left before the calibration photo is taken, or null. */
+    countdown,
     startCalibration,
+    freezeForCalibration,
     handleVideoClick,
     /** Latest reading per finger (index..pinky), as of the last state refresh. */
     readings,
@@ -959,5 +1043,7 @@ export function useFingerCamera(options: FingerCameraOptions = {}) {
     setFrozen,
     /** With `experiments`: which rule locked each finger. */
     lockVia,
+    /** With a `target` chord: fingers in place or the hand's shape, whichever says more, 0-1, eased (chordFingerCheck's chordConfidence); null without one. */
+    shape,
   };
 }

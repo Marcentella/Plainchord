@@ -244,3 +244,54 @@ function isNear(p: NonNullable<FingerPosition>, target: Expected, zone: LockZone
   const stringDistance = Math.abs(nearestOf(target.strings, p.string) - p.string);
   return stringDistance < zone.string && p.fret > target.fret - 1 - zone.fret && p.fret < target.fret + zone.fret;
 }
+
+/** How far a finger may sit from where the shape puts it, relative to the other fingers, before its pairs stop counting: string spacings, fret cells. */
+export const SHAPE_STRING_TOL = 0.7;
+export const SHAPE_FRET_TOL = 0.6;
+
+/**
+ * How much the fingertips' layout looks like the chord's, 0-1: every pair of
+ * the chord's fingers compares its offset on the neck (strings and frets
+ * apart) with the diagram's. Relative only, so a grid sitting a string or a
+ * fret off still reads a right shape as right; a whole shape played a string
+ * off also reads right, which the sound catches. An unseen finger's pairs
+ * count 0. Null below two fingers: one finger has no shape.
+ */
+// ponytail: tolerances guessed, not measured on recordings; tune on /dev/camera replays if the bar fills on wrong shapes.
+export function shapeMatch(chord: Chord, positions: FingerPosition[]): number | null {
+  const expected = expectedFingers(chord);
+  const used = [0, 1, 2, 3].filter((i) => expected[i]);
+  if (used.length < 2) return null;
+  let total = 0;
+  let pairs = 0;
+  used.forEach((a, n) =>
+    used.slice(n + 1).forEach((b) => {
+      pairs++;
+      const pa = positions[a];
+      const pb = positions[b];
+      if (!pa || !pb) return;
+      const ds = pb.string - pa.string - (expected[b]!.strings[0] - expected[a]!.strings[0]);
+      const df = pb.fret - pa.fret - (expected[b]!.fret - expected[a]!.fret);
+      total += Math.exp(-((ds / SHAPE_STRING_TOL) ** 2) - (df / SHAPE_FRET_TOL) ** 2);
+    }),
+  );
+  return total / pairs;
+}
+
+/**
+ * The shape bar: the hand tracker's verdict and the shape together, 0-1.
+ * A finger the check has in place (`readings`: stable, locks applied) counts
+ * as sitting exactly on its target, so locked fingers don't wobble the shape;
+ * the bar shows whichever says more, the share of fingers in place or the
+ * shape. Every finger in place fills it; a right shape on a slightly off grid
+ * fills it too.
+ */
+export function chordConfidence(chord: Chord, readings: FingerReading[], positions: FingerPosition[]): number {
+  const checks = checkChord(chord, readings);
+  const used = checks.filter((c) => c.expected);
+  if (!used.length) return 0;
+  const inPlace = used.filter((c) => c.status === "ok");
+  // Inside the target fret's cell, where a pressing fingertip sits (fretPosition: wire n at n).
+  const placed = positions.map((p, i) => (checks[i].status === "ok" ? { string: checks[i].expected!.strings[0], fret: checks[i].expected!.fret - 0.4 } : p));
+  return Math.max(inPlace.length / used.length, shapeMatch(chord, placed) ?? 0);
+}

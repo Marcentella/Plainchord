@@ -184,3 +184,70 @@ test("NeckTracker: a frame with nothing like the neck reports it lost instead of
   const blank: Gray = { data: new Float32Array(W * H).fill(90), width: W, height: H };
   assert.equal(tracker.update(blank).corners, null);
 });
+
+/** A guitar put back far from where it was calibrated (a photo, then the player back in position): turned, slid, nearer. */
+function jump(angle: number, dx: number, dy: number, k: number): number[] {
+  const cos = k * Math.cos(angle);
+  const sin = k * Math.sin(angle);
+  const cx = W / 2;
+  const cy = H / 2;
+  return [cos, -sin, cx - cos * cx + sin * cy + dx, sin, cos, cy - sin * cx - cos * cy + dy, 0, 0, 1];
+}
+
+test("NeckTracker: a neck that jumped far off (calibrated on a photo) is found again by the whole-frame search", () => {
+  const texture = makeTexture(7);
+  for (const motion of [jump(0.17, 30, -18, 1.05), jump(-0.25, -25, 15, 0.92), jump(0.05, 45, 20, 1.1)]) {
+    const tracker = new NeckTracker(render(texture, motionAt(0)), CORNERS, [], seededRandom(3));
+    let result = tracker.update(render(texture, motion));
+    // Within a few frames of it settling there.
+    for (let f = 0; f < 3 && !result.corners; f++) result = tracker.update(render(texture, motion));
+    assert.ok(result.corners, "not found again");
+    const error = cornerError(result.corners!, motion);
+    assert.ok(error < 1, `corners off by ${error.toFixed(2)} px after the jump`);
+  }
+});
+
+test("NeckTracker: the whole-frame search doesn't lock onto a different picture", () => {
+  const tracker = new NeckTracker(render(makeTexture(7), motionAt(0)), CORNERS, [], seededRandom(3));
+  const other = render(makeTexture(99), motionAt(0));
+  for (let f = 0; f < 12; f++) assert.equal(tracker.update(other).corners, null);
+});
+
+test("NeckTracker: after a jump it lands on the right fret, not one over (frets shrink by a fixed ratio)", () => {
+  // Real fret spacing from the nut (x 40) to fret 12 (x 190), six strings, a
+  // headstock with tuners behind the nut, single inlays at 3-9 and a double at 12.
+  const random = seededRandom(5);
+  const wireX = (n: number) => 40 + 300 * (1 - 2 ** (-n / 12));
+  const tuners = Array.from({ length: 12 }, () => ({ x: 5 + random() * 30, y: 58 + random() * 46, s: 1.5 + random() * 2 }));
+  const inlays = [3, 5, 7, 9].map((n) => ({ x: (wireX(n - 1) + wireX(n)) / 2, y: 80 })).concat(
+    [70, 90].map((y) => ({ x: (wireX(11) + wireX(12)) / 2, y })),
+  );
+  const texture = (x: number, y: number) => {
+    let v = 60;
+    if (y < 58 || y > 104) return v + 10 * Math.sin(x * 0.05) * Math.cos(y * 0.07); // background, gently shaded
+    if (x < 40) {
+      for (const t of tuners) v += 120 * Math.exp(-((x - t.x) ** 2 + (y - t.y) ** 2) / (2 * t.s * t.s));
+      return v + 40;
+    }
+    for (let n = 0; n <= 22; n++) v += (n === 0 ? 140 : 90) * Math.exp(-((x - wireX(n)) ** 2) / 0.8);
+    for (let s = 0; s < 6; s++) v += 50 * Math.exp(-((y - (62 + 8 * s)) ** 2) / 0.6);
+    for (const d of inlays) v += 100 * Math.exp(-((x - d.x) ** 2 + (y - d.y) ** 2) / 6);
+    return v;
+  };
+  for (const motion of [jump(0.12, 25, -10, 1.04), jump(-0.1, -20, 12, 0.95)]) {
+    const tracker = new NeckTracker(render(texture, motionAt(0)), CORNERS, [], seededRandom(3));
+    tracker.expectJump(); // as after a calibration on a photo
+    let result = tracker.update(render(texture, motion));
+    for (let f = 0; f < 3 && !result.corners; f++) result = tracker.update(render(texture, motion));
+    assert.ok(result.corners, "not found again");
+    const error = cornerError(result.corners!, motion);
+    assert.ok(error < 1.5, `corners off by ${error.toFixed(2)} px (a fret over is ~10 px at the nut)`);
+  }
+  // A real quick move nearer (6 % in one frame, the same step as one fret over) isn't
+  // trusted frame to frame, but the search finds it at once: the guitar is still followed.
+  const tracker = new NeckTracker(render(texture, motionAt(0)), CORNERS, [], seededRandom(3));
+  const nearer = jump(0, 0, 0, 1.06);
+  const result = tracker.update(render(texture, nearer));
+  assert.ok(result.corners, "a real move nearer was dropped");
+  assert.ok(cornerError(result.corners!, nearer) < 1.5, `off by ${cornerError(result.corners!, nearer).toFixed(2)} px after moving nearer`);
+});

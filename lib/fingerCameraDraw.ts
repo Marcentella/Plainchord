@@ -101,7 +101,8 @@ export function drawSkeleton(
  * and dimmer: the user sees what was measured. `wires` overrides the
  * calibration's own (the brief glide from predicted to measured).
  */
-export function drawGrid(ctx: CanvasRenderingContext2D, cal: Calibration, w: number, h: number, scale: number, wires = cal.wires) {
+/** `alpha`: the whole grid's opacity (faded while the neck is being looked for). */
+export function drawGrid(ctx: CanvasRenderingContext2D, cal: Calibration, w: number, h: number, scale: number, wires = cal.wires, alpha = 1) {
   const toPx = (u: number, v: number) => {
     const q = imageAt(cal, u, v);
     return [q.x * w, q.y * h] as const;
@@ -119,11 +120,11 @@ export function drawGrid(ctx: CanvasRenderingContext2D, cal: Calibration, w: num
     path.moveTo(...toPx(wireAt(n, wires), -0.12));
     path.lineTo(...toPx(wireAt(n, wires), 1.12));
   }
-  ctx.globalAlpha = 0.8;
+  ctx.globalAlpha = 0.8 * alpha;
   haloLine(ctx, strings, GRID_COLOR, 1 * scale);
   haloLine(ctx, solid, GRID_COLOR, 1.5 * scale);
   haloLine(ctx, heavy, GRID_COLOR, 3 * scale);
-  ctx.globalAlpha = 0.4;
+  ctx.globalAlpha = 0.4 * alpha;
   haloLine(ctx, filled, GRID_COLOR, 1 * scale);
   ctx.globalAlpha = 1;
 }

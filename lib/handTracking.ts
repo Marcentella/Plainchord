@@ -184,17 +184,29 @@ export async function openCamera(): Promise<Camera> {
  */
 const PAUSED_FRAME_MS = 100;
 
-export function startFrameLoop(video: HTMLVideoElement, onFrame: (timestampMs: number) => void): () => void {
+/**
+ * A frame is skipped while the video has no size (its source just swapped,
+ * e.g. the calibration photo going back to live: 0×0 until the stream
+ * loads, and reading 0×0 pixels throws). And an error in one frame can't
+ * stop the loop: the next frame is asked for whatever happens.
+ */
+export function startFrameLoop(video: HTMLVideoElement, frameCallback: (timestampMs: number) => void): () => void {
+  const onFrame = (now: number) => {
+    if (video.videoWidth && video.videoHeight) frameCallback(now);
+  };
   let stopped = false;
   let lastPaused = -Infinity;
   let idle = 0;
   const idleTick = (now: number) => {
     if (stopped) return;
-    if (video.paused && now - lastPaused >= PAUSED_FRAME_MS) {
-      lastPaused = now;
-      onFrame(now);
+    try {
+      if (video.paused && now - lastPaused >= PAUSED_FRAME_MS) {
+        lastPaused = now;
+        onFrame(now);
+      }
+    } finally {
+      idle = requestAnimationFrame(idleTick);
     }
-    idle = requestAnimationFrame(idleTick);
   };
   idle = requestAnimationFrame(idleTick);
   // Checked on the prototype, not `video`: TypeScript's DOM types assume
@@ -203,8 +215,11 @@ export function startFrameLoop(video: HTMLVideoElement, onFrame: (timestampMs: n
     let handle = 0;
     const tick = (now: number) => {
       if (stopped) return;
-      onFrame(now);
-      handle = video.requestVideoFrameCallback(tick);
+      try {
+        onFrame(now);
+      } finally {
+        handle = video.requestVideoFrameCallback(tick);
+      }
     };
     handle = video.requestVideoFrameCallback(tick);
     return () => {
@@ -217,11 +232,14 @@ export function startFrameLoop(video: HTMLVideoElement, onFrame: (timestampMs: n
   let lastTime = -1;
   const tick = (now: number) => {
     if (stopped) return;
-    if (video.currentTime !== lastTime) {
-      lastTime = video.currentTime;
-      onFrame(now);
+    try {
+      if (video.currentTime !== lastTime) {
+        lastTime = video.currentTime;
+        onFrame(now);
+      }
+    } finally {
+      handle = requestAnimationFrame(tick);
     }
-    handle = requestAnimationFrame(tick);
   };
   handle = requestAnimationFrame(tick);
   return () => {

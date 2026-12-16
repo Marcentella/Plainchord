@@ -18,7 +18,9 @@
  * 5. Lost (the neck left the view, or the hand hid it): every frame, the
  *    calibration frame's points are searched for again around where the
  *    neck last was, so putting the guitar back picks it up without
- *    recalibrating (reacquire).
+ *    recalibrating (reacquire). Further off than optical flow reaches (a
+ *    calibration made on a photo, then the player back in position), a
+ *    coarse search over the whole frame proposes where it went (search).
  *
  * 6. Edge anchor (neckEdges.ts, experiment, off unless `anchored`): the fretboard's long edges, learned on the
  *    calibration frame, are looked for again each frame; how far across the
@@ -58,6 +60,25 @@ const ANCHOR_MAX = 1.5;
 /** Edge offsets within this (string spacings) are left alone: the flow fit is finer than the
  *  edge measurement (±0.03-0.1 on own videos), so the anchor only steps in on real drift. */
 const ANCHOR_DEADBAND = 0.1;
+
+/** Largest change of size between two fits taken as the guitar moving. The fretboard one fret
+ *  over is the same picture 5.9 % bigger or smaller (2^(1/12)): a fit that steps by about that
+ *  has slid along the repeating wires (seen live, 2026-12-15: the grid's nut on the 1st fret). */
+const MAX_SCALE_STEP = 0.03;
+const scaleOf = (h: Homography) => Math.hypot(h[0], h[3]);
+const scaleStep = (a: Homography, b: Homography) => Math.abs(scaleOf(a) / scaleOf(b) - 1);
+
+/** Whole-frame search when lost, on the coarsest pyramid level: one costs tens of ms, so every few lost frames. */
+const SEARCH_EVERY = 6;
+const SEARCH_POINTS = 120; // template samples
+const SEARCH_ANGLE_STEP = (3 * Math.PI) / 180;
+const SEARCH_ANGLES = 8; // each way: ±24°
+const SEARCH_SCALES = [0.87, 0.93, 1, 1.07, 1.15];
+const SEARCH_STEP = 2; // px between tried positions on that level
+/** Share of the template that must land in frame and off the hand for a position to count. */
+const SEARCH_MIN_SHARE = 0.6;
+/** Best few distinct proposals checked with optical flow (the frets repeat, so the top one can be a fret off). */
+const SEARCH_CANDIDATES = 4;
 
 // ---------------------------------------------------------------- images
 
@@ -483,6 +504,11 @@ export class NeckTracker {
   anchored = false;
   /** Correction across the neck on top of the fit, string spacings at the nut and the calibrated fret. */
   private across = { nut: 0, fret: 0 };
+  /** The calibration frame's neck area on the coarsest level, for the whole-frame search. */
+  private template: Template;
+  private lostFrames = 0;
+  /** Set by expectJump(): until the neck is found, every look is a full one (see reacquire). */
+  private jumped = false;
 
   /** `corners`: the four calibration corners in the calibration frame; `exclude`: hand landmarks to keep features off. */
   constructor(frame: Gray, corners: Vec2[], exclude: Vec2[] = [], random: () => number = Math.random) {
@@ -493,6 +519,7 @@ export class NeckTracker {
     this.reference = this.previous;
     this.referencePoints = this.features.map((f) => f.reference);
     this.edges = learnEdges(frame, corners);
+    this.template = makeTemplate(this.reference[LEVELS - 1].image, neckRegion(corners).map((p) => ({ x: p.x / 2 ** (LEVELS - 1), y: p.y / 2 ** (LEVELS - 1) })));
   }
 
   /** The fit's corners with the edge anchor's correction, nudged toward where the board's edges are now. */
@@ -519,8 +546,26 @@ export class NeckTracker {
     return this.features.map((f) => f.current);
   }
 
+  /**
+   * The next frames are far from the last one (calibrated on a photo, the
+   * player back in position): skip frame-to-frame tracking until the neck is
+   * found. Tracked across a big jump, every point can slide the same number
+   * of frets along the repeating wires and still agree with the others: a
+   * confident fit, frets off.
+   */
+  expectJump() {
+    this.jumped = true;
+    this.lostFrames = 0;
+  }
+
   update(frame: Gray, exclude: Vec2[] = []): TrackResult {
     const next = buildPyramid(frame);
+    if (this.jumped) {
+      this.previous = next;
+      const result = this.reacquire(frame, next, [], exclude);
+      if (result.corners) this.jumped = false;
+      return result;
+    }
     const kept: Feature[] = [];
     for (const f of this.features) {
       const forward = lucasKanade(this.previous, next, f.current);
@@ -536,8 +581,10 @@ export class NeckTracker {
       kept.map((f) => f.current),
       this.random,
     );
-    if (!fit) return this.reacquire(frame, next, kept, exclude);
+    // A size jump is a slide along the frets, not the guitar: looked for again instead.
+    if (!fit || scaleStep(fit.h, this.lastGood) > MAX_SCALE_STEP) return this.reacquire(frame, next, kept, exclude);
     this.lastGood = fit.h;
+    this.lostFrames = 0;
     // Points that disagree with the neck's motion were on a finger or lost
     // their match: drop them for good.
     this.features = kept.filter((_, i) => fit.inliers[i]);
@@ -561,35 +608,163 @@ export class NeckTracker {
    * The frame-to-frame track failed: look for the calibration frame's points
    * straight in this frame, starting from where the last good fit put each one.
    * Lucas-Kanade's pyramid reaches a few dozen pixels, so a guitar put back
-   * roughly where it was is found; one somewhere else stays lost (recalibrate).
+   * roughly where it was is found. Every SEARCH_EVERY lost frames, the
+   * whole-frame search's proposals are tried as starting points too; optical
+   * flow and RANSAC still have to agree, so a proposal on something else
+   * stays lost.
    */
   private reacquire(frame: Gray, next: Pyramid, kept: Feature[], exclude: Vec2[]): TrackResult {
-    const found: Feature[] = [];
-    for (const reference of this.referencePoints) {
-      const guess = applyHomography(this.lastGood, reference);
-      const current = lucasKanade(this.reference, next, reference, guess);
-      if (!current) continue;
-      const back = lucasKanade(next, this.reference, current, reference);
-      if (!back || Math.hypot(back.x - reference.x, back.y - reference.y) > FORWARD_BACKWARD_MAX) continue;
-      found.push({ reference, current });
+    // After a jump the last good place is as suspect as any: it competes with the search's proposals.
+    let found = this.matchFrom(this.lastGood, next);
+    if (found.fit && !this.jumped && scaleStep(found.fit.h, this.lastGood) > MAX_SCALE_STEP) found = { fit: null, points: [] };
+    if (this.jumped || (!found.fit && this.lostFrames++ % SEARCH_EVERY === 0)) {
+      // Every proposal is checked and the one explaining the most points wins, not the
+      // first that fits: frets shrink by a fixed ratio, so the fretboard one fret over
+      // (and 6 % smaller) is a near-perfect match too. Only the headstock, the nut
+      // and the inlays tell them apart, and those add points to the right one.
+      for (const guess of searchNeck(this.template, next[LEVELS - 1].image, exclude, 2 ** (LEVELS - 1))) {
+        const tried = this.matchFrom(guess, next);
+        if (tried.fit && (!found.fit || inlierCount(tried.fit) > inlierCount(found.fit))) found = tried;
+      }
     }
-    const fit = ransacSimilarity(
-      found.map((f) => f.reference),
-      found.map((f) => f.current),
-      this.random,
-    );
+    const { fit, points } = found;
     if (!fit) {
       this.features = kept;
       return { corners: null, tracked: kept.length, inliers: 0 };
     }
     this.lastGood = fit.h;
-    this.features = found.filter((_, i) => fit.inliers[i]);
+    this.lostFrames = 0;
+    this.features = points.filter((_, i) => fit.inliers[i]);
     return {
       corners: this.anchor(frame, this.referenceCorners.map((c) => applyHomography(fit.h, c)), exclude),
-      tracked: found.length,
+      tracked: points.length,
       inliers: this.features.length,
     };
   }
+
+  /** The calibration frame's points tracked into `next` from where `guess` puts them, and the fit through them. */
+  private matchFrom(guess: Homography, next: Pyramid): { fit: Fit | null; points: Feature[] } {
+    const points: Feature[] = [];
+    for (const reference of this.referencePoints) {
+      const current = lucasKanade(this.reference, next, reference, applyHomography(guess, reference));
+      if (!current) continue;
+      const back = lucasKanade(next, this.reference, current, reference);
+      if (!back || Math.hypot(back.x - reference.x, back.y - reference.y) > FORWARD_BACKWARD_MAX) continue;
+      points.push({ reference, current });
+    }
+    const fit = ransacSimilarity(
+      points.map((f) => f.reference),
+      points.map((f) => f.current),
+      this.random,
+    );
+    return { fit, points };
+  }
+}
+
+const inlierCount = (fit: Fit) => fit.inliers.filter(Boolean).length;
+
+type Template = { center: Vec2; offsets: Vec2[]; values: Float32Array };
+
+/** Up to SEARCH_POINTS samples of `image` inside `region`, as offsets from their center, values zero-mean. */
+function makeTemplate(image: Gray, region: Vec2[]): Template {
+  const xs = region.map((p) => p.x);
+  const ys = region.map((p) => p.y);
+  const inside: Vec2[] = [];
+  for (let y = Math.max(0, Math.ceil(Math.min(...ys))); y <= Math.min(image.height - 1, Math.max(...ys)); y++) {
+    for (let x = Math.max(0, Math.ceil(Math.min(...xs))); x <= Math.min(image.width - 1, Math.max(...xs)); x++) {
+      if (insideConvex({ x, y }, region)) inside.push({ x, y });
+    }
+  }
+  const every = Math.max(1, inside.length / SEARCH_POINTS);
+  const picked = Array.from({ length: Math.min(SEARCH_POINTS, inside.length) }, (_, i) => inside[Math.floor(i * every)]);
+  const center = {
+    x: picked.reduce((a, p) => a + p.x, 0) / (picked.length || 1),
+    y: picked.reduce((a, p) => a + p.y, 0) / (picked.length || 1),
+  };
+  const values = Float32Array.from(picked, (p) => image.data[p.y * image.width + p.x]);
+  const mean = values.reduce((a, v) => a + v, 0) / (values.length || 1);
+  return { center, offsets: picked.map((p) => ({ x: p.x - center.x, y: p.y - center.y })), values: values.map((v) => v - mean) };
+}
+
+/**
+ * Where the template might be in `image` (same level), turned and scaled a
+ * little: normalized cross-correlation at every SEARCH_STEP-th position, for
+ * each angle and scale. Pixels near the hand are left out. Returns the best
+ * few distinct places as reference -> frame similarities at full size
+ * (`size`: the level's scale), best first.
+ */
+function searchNeck(template: Template, image: Gray, exclude: Vec2[], size: number): Homography[] {
+  const { width: w, height: h, data } = image;
+  const n = template.offsets.length;
+  if (n < 10) return [];
+  const hand = new Uint8Array(w * h);
+  const r = Math.ceil(HAND_EXCLUSION / size);
+  for (const p of exclude) {
+    const cx = Math.round(p.x / size);
+    const cy = Math.round(p.y / size);
+    for (let y = Math.max(0, cy - r); y <= Math.min(h - 1, cy + r); y++) {
+      for (let x = Math.max(0, cx - r); x <= Math.min(w - 1, cx + r); x++) hand[y * w + x] = 1;
+    }
+  }
+  const t = template.values;
+  const ox = new Int32Array(n);
+  const oy = new Int32Array(n);
+  type Hit = { score: number; x: number; y: number; angle: number; scale: number };
+  const hits: Hit[] = [];
+  for (let a = -SEARCH_ANGLES; a <= SEARCH_ANGLES; a++) {
+    const angle = a * SEARCH_ANGLE_STEP;
+    for (const scale of SEARCH_SCALES) {
+      const cos = scale * Math.cos(angle);
+      const sin = scale * Math.sin(angle);
+      for (let i = 0; i < n; i++) {
+        const o = template.offsets[i];
+        ox[i] = Math.round(cos * o.x - sin * o.y);
+        oy[i] = Math.round(sin * o.x + cos * o.y);
+      }
+      for (let cy = 0; cy < h; cy += SEARCH_STEP) {
+        for (let cx = 0; cx < w; cx += SEARCH_STEP) {
+          let k = 0, st = 0, stt = 0, sv = 0, svv = 0, stv = 0; // prettier-ignore
+          for (let i = 0; i < n; i++) {
+            const x = cx + ox[i];
+            const y = cy + oy[i];
+            if (x < 0 || y < 0 || x >= w || y >= h) continue;
+            const j = y * w + x;
+            if (hand[j]) continue;
+            const v = data[j];
+            const ti = t[i];
+            k++;
+            st += ti;
+            stt += ti * ti;
+            sv += v;
+            svv += v * v;
+            stv += ti * v;
+          }
+          if (k < n * SEARCH_MIN_SHARE) continue;
+          const vt = stt - (st * st) / k;
+          const vv = svv - (sv * sv) / k;
+          if (vt <= 1e-6 || vv <= 1e-6) continue;
+          const score = (stv - (st * sv) / k) / Math.sqrt(vt * vv);
+          if (hits.length < SEARCH_CANDIDATES * 8 || score > hits[hits.length - 1].score) {
+            hits.push({ score, x: cx, y: cy, angle, scale });
+            hits.sort((p, q) => q.score - p.score);
+            if (hits.length > SEARCH_CANDIDATES * 8) hits.pop();
+          }
+        }
+      }
+    }
+  }
+  // Distinct places only: neighbours of a peak are the same proposal.
+  const picked: Hit[] = [];
+  for (const hit of hits) {
+    if (picked.length === SEARCH_CANDIDATES) break;
+    if (picked.every((p) => Math.hypot(p.x - hit.x, p.y - hit.y) > 2 * SEARCH_STEP)) picked.push(hit);
+  }
+  const c = { x: template.center.x * size, y: template.center.y * size };
+  return picked.map(({ x, y, angle, scale }) => {
+    const cos = scale * Math.cos(angle);
+    const sin = scale * Math.sin(angle);
+    return [cos, -sin, x * size - (cos * c.x - sin * c.y), sin, cos, y * size - (sin * c.x + cos * c.y), 0, 0, 1];
+  });
 }
 
 /**

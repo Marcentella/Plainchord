@@ -62,6 +62,10 @@ const MIN_SPAN = 8;
 const STEP_RATIO = 2 ** (-1 / 12);
 /** Walking outward, give up after this many wires in a row aren't found. */
 const MAX_MISSES = 3;
+/** Walking outward, how far from its prediction a wire may be taken, as a share of the fret space. Tighter
+ *  than MATCH_WINDOW: each wire taken sets the next prediction, so a wrong pick on the small high frets
+ *  (a string glint, the wire's own edge) bent every fret after it; a miss falls back to the even step. */
+const WALK_WINDOW = 0.2;
 
 function sample(g: Gray, x: number, y: number): number {
   const x0 = Math.floor(x);
@@ -256,7 +260,7 @@ function match(found: number[], calibrationFret: number): { result: FretWires; m
   for (let n = calibrationFret + 1; n <= LAST_READ_FRET; n++) {
     const space = (wires[n - 1]! - wires[n - 2]!) * STEP_RATIO;
     const predicted = wires[n - 1]! + space;
-    const peak = misses < MAX_MISSES ? nearest(found, predicted, MATCH_WINDOW * space) : null;
+    const peak = misses < MAX_MISSES ? nearest(found, predicted, WALK_WINDOW * space) : null;
     // Within the walk the prediction is local, so a peak inside the window is taken as is.
     if (peak !== null) {
       wires[n] = peak;
@@ -298,6 +302,7 @@ const FOLLOW_WINDOW = 0.3;
 /** Fewest wires, and fewest frets between the first and last, that a frame's correction is fitted on. */
 const FOLLOW_MIN = 6;
 const FOLLOW_SPAN = 6;
+const NUT_WEIGHT = 3;
 
 /** u' = (a·u + b) / (c·u + 1): how a line's points move when it turns toward or away from the camera. */
 const projectiveAt = (p: number[], x: number) => (p[0] * x + p[1]) / (p[2] * x + 1);
@@ -325,10 +330,16 @@ export function followWires(gray: Gray, cal: Calibration, reference: number[], p
       if (peak !== null) pairs.push({ n, x: reference[n], y: peak, space });
     }
     // Fit, drop the matches far off it (a string glint, a knuckle), fit again.
+    // The nut is pinned where it is (counted NUT_WEIGHT times): neck following owns
+    // it, and with fingers across the first frets their edges look like wires
+    // and dragged the nut end of the grid into the neck.
+    const nut = { x: reference[0], y: reference[0] };
+    const pin = Array.from({ length: NUT_WEIGHT }, () => nut);
     let kept = pairs;
     let map: number[] | null = null;
     for (let round = 0; round < 2 && kept.length >= FOLLOW_MIN; round++) {
-      map = leastSquares(kept.map((p) => [p.x, 1, -p.x * p.y]), kept.map((p) => p.y));
+      const rows = [...pin, ...kept];
+      map = leastSquares(rows.map((p) => [p.x, 1, -p.x * p.y]), rows.map((p) => p.y));
       if (!map) break;
       const m = map;
       kept = pairs.filter((p) => Math.abs(projectiveAt(m, p.x) - p.y) < AGREE * p.space);

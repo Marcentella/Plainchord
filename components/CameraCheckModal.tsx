@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowCounterClockwiseIcon, CameraIcon, CameraSlashIcon, CheckIcon, CircleNotchIcon, CrosshairIcon, FilmStripIcon, HandIcon, LaptopIcon, LockIcon, MicrophoneIcon, MicrophoneSlashIcon, PauseIcon, PlayIcon, RulerIcon, SlidersHorizontalIcon, WaveformIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CameraIcon, CameraSlashIcon, CheckIcon, CircleNotchIcon, CrosshairIcon, FilmStripIcon, HandIcon, LaptopIcon, LockIcon, MicrophoneIcon, MicrophoneSlashIcon, PauseIcon, PlayIcon, RulerIcon, SlidersHorizontalIcon, SnowflakeIcon, WaveformIcon, XIcon } from "@phosphor-icons/react";
 import ChordDiagram, { type FingerMark } from "@/components/ChordDiagram";
 import LoadOutline from "@/components/LoadOutline";
 import CalibrationGuide from "@/components/CalibrationGuide";
@@ -20,6 +20,10 @@ import { useStrumCheck } from "@/lib/useStrumCheck";
 import { cameraState, fuseStrum, stringIssues, type StringIssue, type Verdict } from "@/lib/chordFusion";
 import type { StringResult } from "@/lib/stringCheck";
 import { downloadWav } from "@/lib/wav";
+
+/** Shape bar: amber until it is this full, green once it is SHAPE_FADE_SPAN further, a blend between. */
+const SHAPE_FADE_FROM = 0.6;
+const SHAPE_FADE_SPAN = 0.15;
 
 const FINGER_KEYS: TKey[] = ["camera.finger1", "camera.finger2", "camera.finger3", "camera.finger4"];
 
@@ -45,6 +49,23 @@ function subscribePointer(onChange: () => void) {
  * close behaviour as components/TunerModal.tsx; the pipeline is
  * lib/useFingerCamera.ts, shared with /dev/camera.
  */
+function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const save = (next: boolean) => {
+    setOn(next);
+    try {
+      localStorage.setItem(key, next ? "1" : "0");
+    } catch {}
+  };
+  return [on, save];
+}
+
 export default function CameraCheckModal({
   open,
   onClose,
@@ -70,9 +91,10 @@ export default function CameraCheckModal({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [chordName, setChordName] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // Neck options: off by default while they're tried on more cameras.
-  const [anchorNeck, setAnchorNeck] = useState(false);
-  const [followFrets, setFollowFrets] = useState(false);
+  // Neck options: off by default while they're tried on more cameras; a
+  // choice is kept in localStorage (same reasoning as useLoupeZoom).
+  const [anchorNeck, setAnchorNeck] = useStoredFlag("neckAnchor");
+  const [followFrets, setFollowFrets] = useStoredFlag("neckFollowFrets");
   const neckOptions = useRef({ anchor: false, frets: false });
   useEffect(() => {
     neckOptions.current = { anchor: anchorNeck, frets: followFrets };
@@ -322,12 +344,24 @@ export default function CameraCheckModal({
                 </span>
               </button>
             )}
-            {running && cam.ready && (
-              <button onClick={cam.startCalibration} className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
-                {cam.calibrated ? <ArrowCounterClockwiseIcon size={18} aria-hidden /> : <CrosshairIcon size={18} aria-hidden className="text-accent" />}
-                {t(cam.calibrated ? "camera.recalibrate" : "camera.calibrate")}
+            {/* One button through calibrating: Calibrar starts it on the live picture; while
+                marking it offers Congelar (a countdown, then the corners go on a photo);
+                on the photo it restarts. A recording has its own pause instead. */}
+            {running && cam.ready && (cam.calibrating && !fromFile && !cam.frozen ? (
+              <button
+                onClick={cam.freezeForCalibration}
+                disabled={cam.countdown !== null}
+                className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 tabular-nums transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out disabled:opacity-70"
+              >
+                <SnowflakeIcon size={18} aria-hidden className="text-accent" />
+                {cam.countdown !== null ? t("camera.freezeIn", { seconds: String(cam.countdown) }) : t("camera.freeze")}
               </button>
-            )}
+            ) : (
+              <button onClick={cam.startCalibration} className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
+                {cam.calibrated || cam.calibrating ? <ArrowCounterClockwiseIcon size={18} aria-hidden /> : <CrosshairIcon size={18} aria-hidden className="text-accent" />}
+                {t(cam.calibrated || cam.calibrating ? "camera.recalibrate" : "camera.calibrate")}
+              </button>
+            ))}
             {/* Independent of the camera: sound alone already says whether the chord rang right. */}
             {micListening ? (
               <button onClick={mic.stop} className="inline-flex items-center gap-2 rounded-lg border border-line px-3.5 py-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out">
@@ -514,8 +548,14 @@ export default function CameraCheckModal({
               />
               <p className="min-w-48 flex-1" role="status">
                 {calStepText(cam.clicks.length, cam.calFret)}
+                {cam.frozen && <span className="mt-1 block text-muted">{t("camera.photoHint")}</span>}
               </p>
             </div>
+          )}
+          {cam.countdown !== null && (
+            <p className="rounded border border-accent px-3 py-2 text-sm" role="status">
+              {t("camera.countdown", { seconds: String(cam.countdown) })}
+            </p>
           )}
           {cam.calError && <p className="text-sm text-[color-mix(in_oklab,var(--difficulty-media)_60%,var(--muted))]">{t(`camera.calError.${cam.calError}` as TKey)}</p>}
           {/* Dark breaks the reading, so it gets a hint of the warning red, mixed
@@ -553,6 +593,12 @@ export default function CameraCheckModal({
               className={`block w-full ${mirror} ${running ? "" : "hidden"}`}
             />
             <canvas ref={canvasRef} className={`pointer-events-none absolute inset-0 h-full w-full ${mirror}`} />
+            {/* Big enough to read from where the player stands with the guitar. */}
+            {cam.countdown !== null && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-8xl font-semibold text-white tabular-nums [text-shadow:0_2px_12px_rgb(0_0_0/0.6)]" aria-hidden>
+                {cam.countdown}
+              </div>
+            )}
             <CalibrationLoupe active={cam.calibrating} videoRef={videoRef} overlayRef={canvasRef} mirrored={cam.mirrored} zoom={loupeZoom} />
             {!running && (
               <div className="flex aspect-video flex-col items-center justify-center gap-2 p-6 text-center text-sm text-white/80">
@@ -705,6 +751,31 @@ export default function CameraCheckModal({
           {chord && (
             <div className="flex justify-center">
               <ChordDiagram chord={played ?? chord} marks={marks} size={150} />
+            </div>
+          )}
+          {/* Fingers in place or the hand's shape, whichever says more: fills
+              when every finger is on its target, and also when the shape is
+              right on a grid that sits a little off. */}
+          {cam.calibrated && cam.shape !== null && (
+            <div className="flex flex-col gap-1">
+              <span id="camera-shape" className="text-xs text-muted">{t("camera.shape")}</span>
+              <div
+                role="meter"
+                aria-labelledby="camera-shape"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(cam.shape * 100)}
+                className="h-2 overflow-hidden rounded-full bg-line"
+              >
+                {/* Amber fading into green from SHAPE_FADE_FROM over SHAPE_FADE_SPAN, not a hard switch. */}
+                <div
+                  className="h-full rounded-full transition-[width,background-color] duration-200 ease-linear"
+                  style={{
+                    width: `${cam.shape * 100}%`,
+                    backgroundColor: `color-mix(in oklab, var(--difficulty-facil) ${Math.round(Math.min(1, Math.max(0, (cam.shape - SHAPE_FADE_FROM) / SHAPE_FADE_SPAN)) * 100)}%, var(--difficulty-media))`,
+                  }}
+                />
+              </div>
             </div>
           )}
           {!cam.calibrated ? (

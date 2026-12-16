@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FingerLock, LOCK_MS, ReadingStabilizer, STABLE_MS, allInPlace, checkChord, expectedFingers, matchFingering, type FingerReading } from "./chordFingerCheck.ts";
+import { FingerLock, LOCK_MS, ReadingStabilizer, STABLE_MS, allInPlace, checkChord, expectedFingers, chordConfidence, matchFingering, shapeMatch, type FingerReading } from "./chordFingerCheck.ts";
 import type { Chord } from "./chords.ts";
 
 // Same shapes as data/chords.json (inlined: node:test can't resolve "@/").
@@ -159,4 +159,24 @@ test("matchFingering: G with middle and index on the low strings is accepted, th
   // Nothing placed yet: the diagram's fingering; a chord without alternates comes back as is.
   assert.equal(matchFingering(g, [null, null, null, null]), g);
   assert.equal(matchFingering(C, [at(1, 3), null, null, null]), C);
+});
+
+test("shapeMatch: a right G shape fills, even a string off; a wrong one or a missing finger doesn't", () => {
+  // G: middle on A 2, ring on low E 3, pinky on high e 3 (fret positions sit inside the cell).
+  const g = (ds: number, df: number) => [null, { string: 1 + ds, fret: 1.6 + df }, { string: 0 + ds, fret: 2.6 + df }, { string: 5 + ds, fret: 2.6 + df }];
+  assert.ok(shapeMatch(G, g(0, 0))! > 0.99);
+  assert.ok(shapeMatch(G, g(0.6, 0.4))! > 0.99); // grid a bit off: still the shape
+  const pinkyDown = g(0, 0);
+  pinkyDown[3] = { string: 4, fret: 2.6 }; // pinky on B instead of high e
+  assert.ok(shapeMatch(G, pinkyDown)! < 0.5); // two of three pairs broken
+  assert.ok(shapeMatch(G, [null, g(0, 0)[1], g(0, 0)[2], null])! < 0.4); // pinky unseen
+  assert.equal(shapeMatch({ name: "E5", frets: [0, 2, 0, 0, 0, 0], fingers: [0, 1, 0, 0, 0, 0] }, g(0, 0)), null);
+});
+
+test("chordConfidence: fingers in place fill it even when their raw tips wobble", () => {
+  const wobbly = [null, { string: 1.45, fret: 1.2 }, { string: 0.4, fret: 2.9 }, { string: 4.6, fret: 2.2 }];
+  assert.equal(chordConfidence(G, [null, at(1, 2), at(0, 3), at(5, 3)], wobbly), 1);
+  // Two of three in place, the third unseen: at least two thirds.
+  assert.ok(chordConfidence(G, [null, at(1, 2), at(0, 3), null], [null, wobbly[1], wobbly[2], null]) >= 2 / 3 - 1e-9);
+  assert.equal(chordConfidence(G, [null, null, null, null], [null, null, null, null]), 0);
 });

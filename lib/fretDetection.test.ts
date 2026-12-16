@@ -80,7 +80,9 @@ const seen = (u: number, v: number) => distort(applyHomography(planeToImage, { x
 /** Pixel -> true neck u. */
 const trueU = (p: Vec2) => applyHomography(imageToPlane, undistort(p)).x;
 
-type Look = { board: number; wire: number; nut: number; hand?: [number, number] };
+/** `fingers`: the hand's fingers lie across the neck, so their edges are thin lines like wires: drawn at
+ *  this share of a fret space before each hidden wire (toward the nut). */
+type Look = { board: number; wire: number; nut: number; hand?: [number, number]; fingers?: number };
 const ROSEWOOD: Look = { board: 70, wire: 205, nut: 230 };
 const MAPLE: Look = { board: 190, wire: 120, nut: 235 };
 
@@ -106,7 +108,13 @@ function render(look: Look, seed = 1): Gray {
         const c12 = (wireU(11) + wireU(12)) / 2;
         if (Math.hypot(u - c12, y - 0.015) < 0.004 || Math.hypot(u - c12, y + 0.015) < 0.004) v = 225;
         for (let s = 0; s < 6; s++) if (Math.abs(y - (s / 5 - 0.5) * stringSpread(Math.max(0, u))) < 0.0006) v = 165;
-        if (look.hand && u > look.hand[0] && u < look.hand[1]) v = 200 + 15 * Math.sin(px * 0.3) * Math.cos(py * 0.25);
+        if (look.hand && u > look.hand[0] && u < look.hand[1]) {
+          v = 200 + 15 * Math.sin(px * 0.3) * Math.cos(py * 0.25);
+          if (look.fingers !== undefined) {
+            v = 150;
+            for (let n = 1; n <= 24; n++) if (Math.abs(u - (wireU(n) - look.fingers * (wireU(n) - wireU(n - 1)))) < 0.0015) v = 240;
+          }
+        }
       }
       data[py * W + px] = v + (noise() - 0.5) * 8;
     }
@@ -220,6 +228,13 @@ test("followWires: a grid stretched wrong along the neck gets its wires back", (
 
 test("followWires: wires under the hand move with the ones that show", () => {
   const { moved, after } = followed({ ...ROSEWOOD, hand: [0.03, wireU(4) + 0.004] });
+  for (let n = 1; n <= 12; n++) assert.ok(Math.abs(realFret(moved, after[n]) - n) < 0.25, `wire ${n} off by ${(realFret(moved, after[n]) - n).toFixed(2)}`);
+});
+
+test("followWires: finger edges under the hand don't drag the nut end of the grid", () => {
+  const { moved, before, after } = followed({ ...ROSEWOOD, hand: [0.006, wireU(4) + 0.004], fingers: 0.2 });
+  const nutShift = Math.abs(realFret(moved, after[0]) - realFret(moved, before[0]));
+  assert.ok(nutShift < 0.1, `nut line moved ${nutShift.toFixed(2)} frets`);
   for (let n = 1; n <= 12; n++) assert.ok(Math.abs(realFret(moved, after[n]) - n) < 0.25, `wire ${n} off by ${(realFret(moved, after[n]) - n).toFixed(2)}`);
 });
 
