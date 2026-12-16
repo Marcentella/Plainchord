@@ -55,7 +55,7 @@ export default function TabHistoryMenu({
           open); invisible + pointer-events-none keep it out of reach while
           shut. */}
       {(
-        <div className={`absolute right-0 top-full z-10 mt-2 origin-top-right transition-[opacity,scale,visibility,background-color,border-color] ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "visible opacity-100 duration-150" : "pointer-events-none invisible opacity-0 duration-[120ms] motion-safe:scale-[0.97]"} flex w-72 flex-col gap-0.5 rounded-lg border border-line bg-background p-1.5 shadow-lg`}>
+        <div className={`absolute right-0 top-full z-10 mt-2 origin-top-right transition-[opacity,scale,visibility,background-color,border-color] ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "visible opacity-100 duration-150" : "pointer-events-none invisible opacity-0 duration-[120ms] motion-safe:scale-[0.97]"} flex max-h-[min(28rem,60vh)] w-72 flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-lg border border-line bg-background p-1.5 shadow-lg`}>
           {history.length === 0 ? (
             <p className="px-2 py-1.5 text-sm text-muted">{t("tabHistory.empty")}</p>
           ) : (

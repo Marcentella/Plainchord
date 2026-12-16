@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowCounterClockwiseIcon, CaretDownIcon, BarbellIcon, CircleNotchIcon, FolderOpenIcon, MicrophoneIcon, PauseIcon, PlayIcon, RepeatIcon, SpeakerHighIcon, SpeakerXIcon, StopIcon, ToolboxIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import LoadOutline from "@/components/LoadOutline";
 import PracticeToolbox from "@/components/PracticeToolbox";
@@ -18,6 +18,7 @@ import ExercisesModal from "@/components/ExercisesModal";
 import { listTabHistory, saveTabToHistory, deleteTabFromHistory, renameTabInHistory, type TabHistoryEntry } from "@/lib/tabHistory";
 import EditableTitle from "@/components/EditableTitle";
 import { usePlayhead } from "@/lib/usePlayhead";
+import { setMuted, setVolume, useVolume } from "@/lib/useAudioPlayback";
 import { compareBeats, type BeatLocation, type LoopSpan } from "@/lib/playhead";
 import { groupIntoBars } from "@/lib/groupIntoBars";
 import { useT } from "@/i18n/LocaleProvider";
@@ -97,6 +98,37 @@ function ImportingSpinner() {
       <CircleNotchIcon className="size-8 text-accent animate-spin" aria-hidden="true" />
       <span className="sr-only">{t("tab.importingStatus")}</span>
     </>
+  );
+}
+
+/** Hovering (or tabbing into) the speaker slides the volume out beside it. Its own
+ *  component so dragging re-renders only this, not the page and its tab. */
+function VolumeControl() {
+  const t = useT();
+  const { muted, volume } = useVolume();
+  return (
+    <div className="group flex items-center">
+      <button
+        type="button"
+        onClick={() => setMuted(!muted)}
+        aria-label={t(muted ? "tab.unmute" : "tab.mute")}
+        aria-pressed={muted}
+        className="rounded-full border border-line p-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
+      >
+        {muted || volume === 0 ? <SpeakerXIcon size={18} aria-hidden /> : <SpeakerHighIcon size={18} aria-hidden />}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={muted ? 0 : volume}
+        onChange={(e) => setVolume(Number(e.target.value))}
+        aria-label={t("tab.volume")}
+        className="w-0 opacity-0 touch-manipulation transition-[width,opacity,margin] duration-[160ms] ease-out group-hover:ml-2 group-hover:w-20 group-hover:opacity-100 group-focus-within:ml-2 group-focus-within:w-20 group-focus-within:opacity-100"
+        style={{ accentColor: "var(--accent)" }}
+      />
+    </div>
   );
 }
 
@@ -340,6 +372,18 @@ export default function Tablatura() {
     seek(location);
   }
 
+  // TabRenderer is memoized, so it gets a seek handler that keeps one identity
+  // yet always runs the latest handleSeek (seek closes over the BPM's timeline).
+  const handleSeekRef = useRef(handleSeek);
+  useLayoutEffect(() => {
+    handleSeekRef.current = handleSeek;
+  });
+  const stableSeek = useCallback((location: BeatLocation) => handleSeekRef.current(location), []);
+  const handleLoopChange = useCallback((next: LoopSpan) => {
+    setLoop(next);
+    setLoopTouched(true);
+  }, []);
+
   function handleDeleteHistoryEntry(id: string) {
     // Deliberately doesn't special-case deleting the entry for the tab
     // currently on screen — state.tab is an independent value copy, so the
@@ -380,7 +424,7 @@ export default function Tablatura() {
   const subtitle = state.kind === "ok" ? tabSubtitle(state.tab) : null;
   const showTabArea = state.kind === "ok" || isImporting;
   const effectiveBpm = state.kind === "ok" ? (bpmOverride ?? state.tab.tempo ?? null) : null;
-  const { isPlaying, isLoading, countdown, play, pause, stop, seek, currentLocation, audioStatus, audioProgress, muted, setMuted, volume, setVolume } = usePlayhead(
+  const { isPlaying, isLoading, countdown, play, pause, stop, seek, currentLocation, audioStatus, audioProgress } = usePlayhead(
     state.kind === "ok" ? state.tab : null,
     effectiveBpm,
     tabRendererRef,
@@ -675,29 +719,7 @@ export default function Tablatura() {
               >
                 <StopIcon size={18} aria-hidden />
               </button>
-              {/* Hovering (or tabbing into) the speaker slides the volume out beside it. */}
-              <div className="group flex items-center">
-                <button
-                  type="button"
-                  onClick={() => setMuted(!muted)}
-                  aria-label={t(muted ? "tab.unmute" : "tab.mute")}
-                  aria-pressed={muted}
-                  className="rounded-full border border-line p-1.5 transition hover-fine:border-accent active:scale-[0.97] duration-[160ms] ease-out"
-                >
-                  {muted || volume === 0 ? <SpeakerXIcon size={18} aria-hidden /> : <SpeakerHighIcon size={18} aria-hidden />}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={muted ? 0 : volume}
-                  onChange={(e) => setVolume(Number(e.target.value))}
-                  aria-label={t("tab.volume")}
-                  className="w-0 opacity-0 touch-manipulation transition-[width,opacity,margin] duration-[160ms] ease-out group-hover:ml-2 group-hover:w-20 group-hover:opacity-100 group-focus-within:ml-2 group-focus-within:w-20 group-focus-within:opacity-100"
-                  style={{ accentColor: "var(--accent)" }}
-                />
-              </div>
+              <VolumeControl />
               <label className="flex items-center gap-1.5 text-muted">
                 {t("tab.bpmLabel")}
                 <input
@@ -825,14 +847,11 @@ export default function Tablatura() {
               <TabRenderer
                 ref={tabRendererRef}
                 tab={state.tab}
-                onSeek={handleSeek}
+                onSeek={stableSeek}
                 playing={isPlaying}
                 fingers={fingers}
                 loop={loop}
-                onLoopChange={(next) => {
-                  setLoop(next);
-                  setLoopTouched(true);
-                }}
+                onLoopChange={handleLoopChange}
               />
             )
           )}

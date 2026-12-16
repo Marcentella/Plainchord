@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  memo,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -445,7 +446,9 @@ function LoopHandle(props: {
   );
 }
 
-export default function TabRenderer({
+/** Memoized below: a long tab is slow to draw, and its page re-renders on things that
+ *  don't touch it (audio loading progress, the volume slider). */
+function TabRenderer({
   tab,
   ref,
   onSeek,
@@ -1892,3 +1895,5 @@ export default function TabRenderer({
     </div>
   );
 }
+
+export default memo(TabRenderer);
