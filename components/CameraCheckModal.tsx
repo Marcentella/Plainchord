@@ -49,23 +49,6 @@ function subscribePointer(onChange: () => void) {
  * close behaviour as components/TunerModal.tsx; the pipeline is
  * lib/useFingerCamera.ts, shared with /dev/camera.
  */
-function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(() => {
-    try {
-      return localStorage.getItem(key) === "1";
-    } catch {
-      return false;
-    }
-  });
-  const save = (next: boolean) => {
-    setOn(next);
-    try {
-      localStorage.setItem(key, next ? "1" : "0");
-    } catch {}
-  };
-  return [on, save];
-}
-
 export default function CameraCheckModal({
   open,
   onClose,
@@ -91,14 +74,6 @@ export default function CameraCheckModal({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [chordName, setChordName] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // Neck options: off by default while they're tried on more cameras; a
-  // choice is kept in localStorage (same reasoning as useLoupeZoom).
-  const [anchorNeck, setAnchorNeck] = useStoredFlag("neckAnchor");
-  const [followFrets, setFollowFrets] = useStoredFlag("neckFollowFrets");
-  const neckOptions = useRef({ anchor: false, frets: false });
-  useEffect(() => {
-    neckOptions.current = { anchor: anchorNeck, frets: followFrets };
-  });
   // The chosen chord, or the first one again if the progression changed under it.
   const chord = chords.find((c) => c.name === chordName) ?? chords[0];
   const chordRef = useRef(chord);
@@ -110,7 +85,9 @@ export default function CameraCheckModal({
   // diagram has that finger, amber where it doesn't, accent when unused/unseen.
   const { videoRef, canvasRef, ...cam } = useFingerCamera({
     target: () => chordRef.current,
-    experiments: () => ({ wide: false, rescue: false, ...neckOptions.current }),
+    // Edge anchor (across the strings) and fret following (along the neck): always on,
+    // no setting. Live they kept the grid on the neck without a visible fps cost.
+    experiments: () => ({ wide: false, rescue: false, anchor: true, frets: true }),
     fingerColor: (finger, reading, locked, current) => {
       if (locked) return cssColor("--difficulty-facil", "#2a7345");
       if (!current || !reading) return undefined;
@@ -483,7 +460,7 @@ export default function CameraCheckModal({
                   {t(cam.highStatus === "failed" ? "camera.precisionFailed" : "camera.precisionLoading")}
                 </p>
               )}
-              {/* The neck's own settings, only once there's a neck: measuring, and how the grid follows it. */}
+              {/* The neck's own setting, only once there's a neck: measuring the frets. */}
               {cam.calibrated && (
                 <div className="flex flex-col gap-3 border-t border-line pt-3">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -503,16 +480,6 @@ export default function CameraCheckModal({
                             : t("camera.fretsModel")}
                       </p>
                     )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                    <label className="flex items-center gap-2">
-                      <input type="checkbox" checked={anchorNeck} onChange={(e) => setAnchorNeck(e.target.checked)} className="accent-accent" />
-                      {t("camera.anchorNeck")}
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input type="checkbox" checked={followFrets} onChange={(e) => setFollowFrets(e.target.checked)} className="accent-accent" />
-                      {t("camera.followFrets")}
-                    </label>
                   </div>
                 </div>
               )}

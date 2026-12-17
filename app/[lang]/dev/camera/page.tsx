@@ -56,16 +56,16 @@ export default function DevCamera() {
   // refs as a ref, and would flag every other field read during render.
   const [chordName, setChordName] = useState("");
   const [wide, setWide] = useState(false);
-  const [anchor, setAnchor] = useState(false);
-  const [frets, setFrets] = useState(false);
+  const [anchor, setAnchor] = useState(true);
+  const [frets, setFrets] = useState(true);
   const [minCutoff, setMinCutoff] = useState(FINGERTIP_FILTER.minCutoff);
   const [beta, setBeta] = useState(FINGERTIP_FILTER.beta);
   const [confidence, setConfidence] = useState(HAND_CONFIDENCE);
   // Read every frame by the camera loop, so kept in refs too.
   const chordRef = useRef<Chord | undefined>(undefined);
   const wideRef = useRef(false);
-  const anchorRef = useRef(false);
-  const fretsRef = useRef(false);
+  const anchorRef = useRef(true);
+  const fretsRef = useRef(true);
   useEffect(() => {
     chordRef.current = findChord(chordName);
     wideRef.current = wide;

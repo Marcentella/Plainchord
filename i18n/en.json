@@ -152,8 +152,6 @@
   "camera.light.flat": "The picture looks washed out, with no contrast. Check that no lamp or window is shining into the camera, or wipe the lens.",
   "camera.light.blurry": "The picture is blurry. Wipe the lens, add light (in low light the picture smears more) or keep the camera still.",
   "camera.measureFrets": "Measure frets",
-  "camera.anchorNeck": "Anchor to the neck's edges",
-  "camera.followFrets": "Follow the frets",
   "camera.fretsWaiting": "Take your hand off the neck for a moment to measure the frets…",
   "camera.fretsMeasured": "Frets measured: {found} of {total}",
   "camera.fretsModel": "The frets couldn't be measured in this light; using the calculated ones.",
